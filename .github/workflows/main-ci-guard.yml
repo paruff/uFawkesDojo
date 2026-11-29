@@ -13,7 +13,7 @@ permissions:
 jobs:
   ci-guard:
     name: CI Guard
-    uses: paruff/uFawkesPipe/.github/workflows/reusable-main-ci-guard.yml@271154e53badbd96f3ef173f92ecb06545fc1cfb # v1.16.0-beta.1
+    uses: paruff/uFawkesPipe/.github/workflows/reusable-main-ci-guard.yml@82f71c11a71824aa39304ccdb5ef022815449649 # v3.1.0
     with:
       workflow-id: pre-commit.yml
       workflow-name: "Pre-commit"
