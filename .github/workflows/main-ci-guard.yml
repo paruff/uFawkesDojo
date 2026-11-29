@@ -9,11 +9,12 @@ permissions:
   contents: read
   pull-requests: write
   actions: read
+  checks: read
 
 jobs:
   ci-guard:
     name: CI Guard
-    uses: paruff/uFawkesPipe/.github/workflows/reusable-main-ci-guard.yml@93650e69ae0fa22d9e1aaff0d4b98236ab52ab14 # v1.16.0-beta.1
+    uses: paruff/uFawkesPipe/.github/workflows/reusable-main-ci-guard.yml@82f71c11a71824aa39304ccdb5ef022815449649 # v3.1.0
     with:
       workflow-id: pre-commit.yml
       workflow-name: "Pre-commit"
