@@ -366,8 +366,8 @@
           production-like environment.
         </p>
         <p style="margin-top: 1rem">
-          Through 20 hands-on modules organized by belt levels, you'll progress from Platform Fundamentals to Platform
-          Architecture, covering all 24 DORA capabilities. Each module combines theory, demonstration, hands-on labs,
+          Through 21 modules organized by belt levels, you'll progress from Platform Fundamentals to Platform
+          Architecture, organized around 24 DORA capabilities. Each module combines theory, demonstration, hands-on labs,
           and immediate feedback.
         </p>
 
@@ -551,7 +551,7 @@
         <div class="belt-competencies">
           <h4>Core Competencies</h4>
           <ul>
-            <li>Build CI pipelines from scratch with uFawkesPipe's Woodpecker CI (Module 5; its lab is written ahead of the stack's release and not yet run for real)</li>
+            <li>Build CI pipelines from scratch with uFawkesPipe's Woodpecker CI (Module 5)</li>
             <li>Implement security scanning (SAST, dependency check, container scanning)</li>
             <li>Configure quality gates and automated testing</li>
             <li>Optimize build times and resource usage</li>
@@ -565,7 +565,7 @@
             <div class="module-title">Continuous Integration Fundamentals</div>
             <div class="module-duration">⏱️ 60 minutes</div>
             <div class="module-description">
-              CI principles, pipeline-as-code, and build stages, taught with Woodpecker. The lab is not yet run for real.
+              CI principles, pipeline-as-code, and build stages, taught with Woodpecker, with a lab on uFawkesPipe.
             </div>
           </a>
           <a href="lesson.html?src=modules/yellow-belt/module-06-golden-path.md" class="module-card">
@@ -825,8 +825,12 @@
 
       <!-- DORA Capabilities Coverage -->
       <div class="intro-card">
-        <h2>📊 Complete DORA Capabilities Coverage</h2>
-        <p>The Fawkes Dojo curriculum covers all 24 DORA capabilities across the belt progression:</p>
+        <h2>📊 DORA Capabilities Coverage</h2>
+        <p>
+          The curriculum is organized around the 24 capabilities in DORA's earlier list. DORA's current catalog has 34
+          (<a href="https://dora.dev/capabilities/" style="color: #4f46e5">dora.dev/capabilities</a>, read December 2026),
+          and the Dojo has not been mapped to the newer ones yet.
+        </p>
 
         <div
           style="
@@ -931,25 +935,27 @@
 
         <h3 style="margin-top: 1.5rem">Lab Environment</h3>
         <p>
-          Labs run on real stacks you start yourself; nothing is auto-provisioned. Two modules have runnable labs today:
+          Labs run on real stacks you start yourself; nothing is auto-provisioned. There are 14 labs, in 13 of the 21
+          modules. All of them run on Docker on your own machine, with no Kubernetes needed. Modules 9 to 12 and 17 to 20 are reading only for now.
         </p>
         <ul style="margin-top: 0.5rem; margin-left: 1.5rem">
           <li>
+            <strong>White Belt, Modules 0 to 4</strong>: six labs. Start with
             <a
               href="lesson.html?src=white-belt/module-01-what-is-idp/lab-01/instructions.md"
               style="color: #4f46e5"
               >Module 1</a
-            >: deploy a service with kubectl, on a Kubernetes cluster you provide
-          </li>
-          <li>
+            >
+            (uFawkesDevX) or
             <a
               href="lesson.html?src=white-belt/module-02-dora-metrics/lab-01/instructions.md"
               style="color: #4f46e5"
               >Module 2</a
-            >: send real deployment events to
-            <a href="https://github.com/paruff/uFawkesObs" style="color: #4f46e5">uFawkesObs</a> (Docker Compose) and
-            watch the DORA dashboards change
+            >
+            (uFawkesObs: send real deployment events and watch the DORA dashboards change)
           </li>
+          <li><strong>Yellow Belt, Modules 5 to 8</strong>: four labs, on uFawkesPipe</li>
+          <li><strong>Brown Belt, Modules 13 to 16</strong>: four labs, on uFawkesObs</li>
         </ul>
         <p style="margin-top: 0.5rem">
           Each lab ends with a validation script that tells you whether you finished. More labs are added as each uFawkes
