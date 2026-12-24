@@ -50,7 +50,23 @@ cd uFawkesObs
 cp .env.example .env
 # Edit .env and replace GRAFANA_ADMIN_PASSWORD's REPLACE_ME with a real value
 
-# Start the core stack plus the self-contained DORA pipeline (SQLite-backed)
+# Create the data directories the containers write to
+make init
+```
+
+**On Linux only**, give those directories to the users the containers run as.
+Without this, Prometheus, Loki and Tempo can't write their data and the stack
+stops with `dependency failed to start`. Skip it on a Mac:
+
+```bash
+sudo chown -R 472 data/grafana
+sudo chown -R 65534 data/prometheus data/alertmanager
+sudo chown -R 10001 data/loki data/tempo
+```
+
+Start the core stack plus the self-contained DORA pipeline (SQLite-backed):
+
+```bash
 make up-dora
 ```
 
@@ -60,8 +76,8 @@ Wait for services to report healthy:
 make status
 ```
 
-**Tools required**: `docker`, `docker compose` (v2+), `curl`. All included
-in a standard Docker Desktop install.
+**Tools required**: `git`, `make`, `curl`, `docker` and `docker compose` (v2+).
+Docker Desktop includes the last two.
 
 ---
 
@@ -272,6 +288,7 @@ beyond stopping containers.
 | `422` response from `/event`               | Payload doesn't match the schema             | Check every required field is present; `commit_sha` must be exactly 40 hex characters |
 | Dashboard still shows old numbers          | Prometheus refreshes the DORA rules every 60 s | Wait up to two minutes. Check the API first: `curl -s http://localhost:8088/metrics \| grep '^dora_'` |
 | Grafana asks for login you don't know      | `.env` still has the placeholder password    | Check `.env`; `make check-env` will refuse to start with a weak default |
+| `dependency failed to start` on Linux      | The containers can't write to `data/`        | Run `make init` and the three `sudo chown` commands from Prerequisites, then `make up-dora` again |
 | `make up-dora` fails immediately           | Docker not running, or ports already in use  | Start Docker Desktop; check nothing else uses 3000/8088/9090        |
 
 ---
