@@ -330,8 +330,9 @@ repos:
   # Shared shift-left hooks from uFawkesPipe (keep last: the stamps record that
   # every hook above ran). Tools that aren't hooks run through scripts/shift-left.sh.
   # ============================================================================
+  # uFawkes/uFawkesPipe#368: the parity check accepts the uFawkes org; move to v3.1.2 when tagged
   - repo: https://github.com/paruff/uFawkesPipe
-    rev: v3.1.0
+    rev: 4c1b521da525b3459bf6241b96a0f277b3fa8b7e
     hooks:
       - id: shift-left-parity
       - id: semgrep
