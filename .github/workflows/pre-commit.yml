@@ -23,7 +23,7 @@ permissions:
 jobs:
   pre-commit:
     name: Pre-commit hooks
-    uses: paruff/uFawkesPipe/.github/workflows/reusable-preflight.yml@a16b0d5d1c92caec89decc179d5d1b6aa640539b # v3.1.1
+    uses: uFawkes/uFawkesPipe/.github/workflows/reusable-preflight.yml@a16b0d5d1c92caec89decc179d5d1b6aa640539b # v3.1.1
     with:
       # The hook stages run in the suite's CI image (ci-pipeline spec R4).
       ci-image: ghcr.io/paruff/ufawkes-ci@sha256:575c812d55ca8f9c4faa5afb77dbb721969f8e866448fe7641e835be79057ee0
