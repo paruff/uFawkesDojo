@@ -11,7 +11,8 @@ It teaches platform engineering by having learners build and operate a
 real platform — not by reading about one.
 
 Learners progress through five belt levels (White → Yellow → Green → Brown →
-Black), each covering a slice of the 24 DORA capabilities, each with hands-on
+Black), each covering a slice of 24 DORA capabilities (DORA's earlier
+list; its catalog had 34 on 2026-12-24), each with hands-on
 labs and a certification assessment.
 
 ## Direction (as of 2026-10-06)
@@ -115,7 +116,7 @@ been run, for real").
 - This repo does not host any platform itself — that's `fawkes` and the
   uFawkes stacks. uFawkesDojo is the learning-plane layer on top of them.
 - Not a general DevOps course — scope is specifically the Fawkes/uFawkes IDP
-  family and its golden paths, tied to the 24 DORA capabilities.
+  family and its golden paths, tied to the DORA capabilities.
 - Not a wrapping CLI or automation layer — each stack's own `make`/Woodpecker
   interface is the interface; the Dojo teaches it, it doesn't re-abstract it.
 

@@ -88,7 +88,7 @@ DORA identifies five metrics that matter most for software delivery performance:
 - **Low Performer**: "We deploy every 2 months during maintenance windows"
 - **Elite Performer**: "We deploy 50+ times per day automatically"
 
-**How Fawkes Tracks It**: Every ArgoCD sync to production is recorded as a deployment event.
+**How It Is Tracked**: In this module's lab, uFawkesObs counts the deployment events you send it. On the Fawkes platform, the dashboard counts every successful Argo CD sync, in every environment, so it reads higher than production deployments alone.
 
 ---
 
@@ -115,17 +115,19 @@ DORA identifies five metrics that matter most for software delivery performance:
 - **Low Performer**: "I wrote this code 3 months ago. Still waiting for QA approval."
 - **Elite Performer**: "I committed code 20 minutes ago. It's already in production."
 
-**How Fawkes Tracks It**: Measures time from Git commit to successful ArgoCD sync in production.
+**How It Is Tracked**: uFawkesObs uses the first commit time and the deploy time in each event; if the commit time is missing it falls back to the merge time and reports that separately. The Fawkes platform does not measure this yet: its panel shows how long the Tekton pipeline ran, which leaves out review and waiting.
 
 **Important**: This is NOT "time to write code." It's "time code sits waiting" in your process.
 
 ---
 
-#### 3. 🔧 Time to Restore Service (MTTR)
+#### 3. 🔧 Failed Deployment Recovery Time (FDRT)
 
-**Definition**: How long does it take to restore service when an incident occurs?
+**Definition**: How long does it take to recover when a deployment fails and needs immediate attention?
 
-**Why It Matters**: MTTR measures **resilience**. Fast recovery means:
+**Older name**: You will still see "time to restore service" or MTTR. DORA replaced it in 2023, because MTTR also counted outages that no change had caused.
+
+**Why It Matters**: FDRT measures **resilience**. Fast recovery means:
 
 - Less customer impact from incidents
 - Lower stress for on-call engineers
@@ -144,7 +146,7 @@ DORA identifies five metrics that matter most for software delivery performance:
 - **Low Performer**: "Production is down. We need a 5-hour emergency change board meeting."
 - **Elite Performer**: "Production issue detected. Automatic rollback completed in 4 minutes."
 
-**How Fawkes Tracks It**: Measures time from incident creation (Alertmanager) to resolution (successful deployment or rollback).
+**How It Is Tracked**: uFawkesObs measures the gap from a failed deployment to the next successful one of the same service. The Fawkes platform does not measure recovery time yet: its panel shows how long outages open right now have lasted.
 
 ---
 
@@ -173,7 +175,7 @@ DORA identifies five metrics that matter most for software delivery performance:
 - **Low Performer**: "Every Friday deployment requires weekend hotfixes."
 - **Elite Performer**: "We deploy 100 times per week with 5% failure rate."
 
-**How Fawkes Tracks It**: Compares successful deployments to failed deployments (rollbacks, incidents within 24 hours of deploy).
+**How It Is Tracked**: uFawkesObs counts the changes whose deployment failed or was rolled back, over all changes deployed. The Fawkes platform does the same with Argo CD syncs, and shows a second rate from incidents that began soon after a sync.
 
 **Important**: Some failure is expected and healthy! 0% might mean you're too risk-averse.
 
@@ -194,17 +196,19 @@ problems. A lower rate means:
 **Example**: A team makes 50 deployments in a month. Five are unplanned fixes
 for production incidents, so its Deployment Rework Rate is 10%.
 
-**How Fawkes Tracks It**: Marks incident-driven deployments and divides them by
-all deployments in the same period.
+**How It Is Tracked**: uFawkesObs matches the rework events it receives to
+deployments, over all deployments. The Fawkes platform shows a stand-in, extra syncs per app, which is not the same thing.
 
 ---
 
 ### The Performance Spectrum
 
-The legacy performance bands below cover the established benchmarked measures.
+The bands below come from older DORA reports, which grouped teams as elite, high,
+medium and low. They are here so you recognize them, not as targets: DORA's 2025
+report says the goal is continuous learning and improvement.
 Track Deployment Rework Rate alongside them and aim for a downward trend.
 
-| Performance | Deployment Freq          | Lead Time          | MTTR           | Change Fail Rate |
+| Performance | Deployment Freq          | Lead Time          | Recovery time  | Change Fail Rate |
 | ----------- | ------------------------ | ------------------ | -------------- | ---------------- |
 | **Elite**   | On-demand (multiple/day) | < 1 hour           | < 1 hour       | 0-15%            |
 | **High**    | 1/day - 1/week           | 1 day - 1 week     | < 1 day        | 16-30%           |
@@ -256,7 +260,7 @@ Good metrics (DORA): How fast you deliver value and how reliably
 
 - Deploys every 3 months
 - Lead time: 4 months from idea to production
-- MTTR: 3 days (requires emergency change approval)
+- Recovery time: 3 days (requires emergency change approval)
 - CFR: 25% (1 in 4 releases has issues)
 
 **Impact**:
@@ -269,7 +273,7 @@ Good metrics (DORA): How fast you deliver value and how reliably
 
 - Deploys 20x per day
 - Lead time: 2 hours from commit to production
-- MTTR: 15 minutes (automated rollback)
+- Recovery time: 15 minutes (automated rollback)
 - CFR: 8% (rigorous testing catches issues)
 
 **Impact**:
@@ -298,7 +302,7 @@ A well-designed platform (like Fawkes) directly improves all five metrics:
 - **Fast Pipelines**: Optimized builds complete in minutes
 - **Simplified Process**: Golden paths remove decision paralysis
 
-#### MTTR ↓
+#### Failed Deployment Recovery Time ↓
 
 - **Observability**: Know immediately when things break
 - **Quick Rollback**: Automated rollback via GitOps
@@ -348,15 +352,16 @@ A well-designed platform (like Fawkes) directly improves all five metrics:
 
 ---
 
-### How Fawkes Automates DORA Metrics
+### How Fawkes Is Meant to Automate DORA Metrics
 
-Fawkes collects DORA metrics automatically from your CI/CD pipeline:
+This is the design. Today the Fawkes platform measures parts of it and shows stand-ins for the rest, as each metric's "How It Is Tracked" says:
 
 ```
 Developer commits code
     ↓
+    (Lead Time measurement starts at the commit)
 Git webhook triggers CI pipeline
-    ↓ (Lead Time measurement starts)
+    ↓
 CI builds, tests, packages
     ↓
 Artifact pushed to Harbor registry
@@ -370,7 +375,7 @@ Prometheus records metrics
 Grafana dashboard updates in real-time
     ↓
 Alertmanager detects any incidents
-    ↓ (MTTR measurement if incident occurs)
+    ↓ (Recovery time measurement if incident occurs)
 ```
 
 **Data Sources**:
@@ -378,9 +383,9 @@ Alertmanager detects any incidents
 - **Git**: Commit timestamps (lead time start)
 - **CI** (Tekton on Fawkes, Woodpecker on uFawkesPipe): Build results (quality signals)
 - **ArgoCD**: Deployment events (DF, lead time end, CFR)
-- **Prometheus/Alertmanager**: Incident detection and resolution (MTTR)
+- **Prometheus/Alertmanager**: Incident detection and resolution (recovery time)
 
-**No Manual Work Required**: Metrics update automatically with every deployment.
+**Check before you trust a number**: ask what event starts the clock, what stops it, and which environments count.
 
 ---
 
@@ -441,7 +446,7 @@ In this lab you will:
 
 - [x] A) Deployment Frequency
 - [ ] B) Lead Time for Changes
-- [ ] C) Mean Time to Restore
+- [ ] C) Failed Deployment Recovery Time
 - [ ] D) Change Failure Rate
 
 **Explanation**: **Deployment Frequency** measures how often deployments occur.
@@ -463,14 +468,14 @@ In this lab you will:
 
 #### Question 3
 
-**What does MTTR stand for?**
+**What does Failed Deployment Recovery Time measure?**
 
-- [ ] A) Mean Time To Release
-- [ ] B) Mean Time To Recover
-- [x] C) Mean Time To Restore (Service)
-- [ ] D) Mean Time To Rollback
+- [ ] A) How long a deployment takes to run
+- [ ] B) How long any outage lasts, whatever caused it
+- [x] C) How long it takes to recover from a deployment that failed
+- [ ] D) How long a rollback script takes
 
-**Explanation**: MTTR is **Mean Time To Restore Service**—how long it takes to recover from incidents.
+**Explanation**: It counts failures caused by a deployment. DORA used it to replace time to restore (MTTR), which mixed in other outages.
 
 ---
 
