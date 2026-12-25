@@ -52,14 +52,11 @@ developers do not have to navigate infrastructure complexity.
 
 ### Why DORA Metrics Matter
 
-According to the 2024 State of DevOps Report, elite performers compared to low performers:
-
-- Deploy **973 times more frequently**
-- Have a **6,570 times faster** lead time for changes
-- Have a **3 times lower** change failure rate
-
-An IDP is the mechanism that moves teams from low to elite performance by removing
-toil, enforcing quality gates, and providing golden paths.
+An IDP should make delivery faster and safer by removing toil, adding quality gates and
+providing golden paths. DORA metrics tell you whether yours does. It isn't automatic: in
+[DORA's 2024 research](https://dora.dev/research/2024/2024-DORA-Report-Infographic.pdf),
+organizations with a dedicated platform team saw 6% higher team productivity, while people
+using a platform saw 8% lower delivery throughput than those without one.
 
 ### The uFawkesDevX Platform Components
 

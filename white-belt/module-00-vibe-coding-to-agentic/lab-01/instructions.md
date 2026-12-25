@@ -13,7 +13,7 @@
 **Recall** — answer in your own words, without looking back at the primer:
 
 1. What separates vibe coding from agentic engineering?
-2. Name three of the six maturity stages.
+2. Name three of the six lifecycle stages in the playbook.
 
 **Predict** — write down how many minutes you think this lab will take you. You'll compare at the end.
 
@@ -123,7 +123,7 @@ devcontainer exec --workspace-folder . git log --oneline
 
 ## Step 3 — Find the six harness components (8 minutes)
 
-The [AI-Native SDLC Playbook](https://claude.com/blog/the-ai-native-sdlc-playbook) names six parts of an agent harness. The template provides one file for each. Check that each exists, from inside the sandbox:
+This course splits an agent harness (everything around the model that guides and checks it) into six parts. The template provides one file or folder for each. Check that each exists, from inside the sandbox:
 
 ```bash
 devcontainer exec --workspace-folder . bash -lc '

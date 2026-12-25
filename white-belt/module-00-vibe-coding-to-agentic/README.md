@@ -20,7 +20,7 @@ This primer introduces the **AI-Native SDLC mindset** that underpins the entire 
 | Section | Time | Description |
 |---------|------|-------------|
 | Learning Objectives | 2 min | What you'll learn and why it matters |
-| Theory: Vibe vs. Agentic | 8 min | Six maturity stages, platform role, uFawkes suite |
+| Theory: Vibe vs. Agentic | 8 min | Six lifecycle stages, platform role, uFawkes suite |
 | Start here lab pointer | 1 min | Your first calibrated step |
 | Retrieval check | 1 min | Four recall questions |
 | Key takeaways | — | Five bullet summary |
@@ -29,8 +29,8 @@ This primer introduces the **AI-Native SDLC mindset** that underpins the entire 
 ## Acceptance Criteria
 
 - [ ] Can explain vibe coding vs. agentic engineering
-- [ ] Can name all six maturity stages
-- [ ] Can identify uFawkes target stages (3–4)
+- [ ] Can name all six lifecycle stages
+- [ ] Can say what DORA found about AI adoption and delivery stability
 - [ ] Can articulate platform engineer's role
 - [ ] Retrieval check: 4/4 correct
 - [ ] Passes the "Start here" lab's `validate.sh` (14 checks)
