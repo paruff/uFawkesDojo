@@ -53,6 +53,9 @@ echo
   exit 1
 }
 
+docker rm -f my-first-app > /dev/null 2>&1 || true
+"$DOJO_DIR/scripts/spike-devx-deploy.sh"
+
 echo "== validate.sh for each lab"
 fail=0
 for lab in module-01-what-is-idp module-03-gitops-principles module-04-first-deployment; do
