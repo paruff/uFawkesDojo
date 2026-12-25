@@ -202,7 +202,7 @@ You will:
 
 **Instructions**: Answer all 10 questions without looking back. You need 8/10 (80%) to pass. Unlimited attempts allowed.
 
-#### Question 1
+### Question 1
 
 **What is a golden path?**
 
@@ -215,7 +215,7 @@ You will:
 
 ---
 
-#### Question 2
+### Question 2
 
 **Which file do you edit to change your pipeline?**
 
@@ -228,7 +228,7 @@ You will:
 
 ---
 
-#### Question 3
+### Question 3
 
 **A contract enables `lint`, `test` and `dependency_scan`. Which steps start together?**
 
@@ -241,7 +241,7 @@ You will:
 
 ---
 
-#### Question 4
+### Question 4
 
 **Your second run is as slow as your first in the `test` step. Why?**
 
@@ -254,7 +254,7 @@ You will:
 
 ---
 
-#### Question 5
+### Question 5
 
 **You set `advanced.timeout: 30`. What does it do?**
 
@@ -267,7 +267,7 @@ You will:
 
 ---
 
-#### Question 6
+### Question 6
 
 **Which stage fails the run when a package in `requirements.txt` has a known vulnerability?**
 
@@ -280,7 +280,7 @@ You will:
 
 ---
 
-#### Question 7
+### Question 7
 
 **The platform team improves the `dependency-scan` step. When does your pipeline get it?**
 
@@ -293,7 +293,7 @@ You will:
 
 ---
 
-#### Question 8
+### Question 8
 
 **You want the run to fail when test coverage is under 75%. What works at v2.0.1?**
 
@@ -306,7 +306,7 @@ You will:
 
 ---
 
-#### Question 9
+### Question 9
 
 **What builds the image when `build.builder` is `cnb`?**
 
@@ -319,7 +319,7 @@ You will:
 
 ---
 
-#### Question 10
+### Question 10
 
 **You changed a command, and one run went from 26 to 25 seconds. What have you shown?**
 
