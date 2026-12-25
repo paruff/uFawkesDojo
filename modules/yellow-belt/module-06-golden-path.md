@@ -2,1047 +2,371 @@
 
 **Belt Level**: 🟡 Yellow Belt
 **Duration**: 60 minutes
-**Prerequisites**: Module 5 (CI Fundamentals) complete, uFawkesPipe v2.0.1 running
+**Prerequisites**: Module 5 (CI Fundamentals) complete
 **DORA Capabilities**: Continuous Integration (CD3, CD4), Deployment Pipeline
+**Runs against**: uFawkesPipe v2.0.1. Every statement here about what a setting does was checked against that version's generator, and every contract on this page was run through it (2026-12-25).
 
 ---
 
 ## 1. Learning Objectives (3 minutes)
 
-### What You'll Learn
-
 By the end of this module, you will be able to:
 
-- ✅ Understand the "Golden Path" concept and how uFawkesPipe implements it via `.fawkespipe.yml` templates
-- ✅ Create and customize `.fawkespipe.yml` pipeline contracts for different application types
-- ✅ Configure pipeline stages (lint, test, security, build) with language-specific commands
-- ✅ Read which steps run in parallel and measure step timings (build caching and resource tuning are not implemented by the v2.0.0 generator; see the correction in Section 4)
-- ✅ Measure and improve pipeline performance using Woodpecker UI and metrics
-- ✅ Use golden path templates for Java, Python, Node.js, and Go applications
-
-### Why It Matters
-
-**The Problem: Pipeline Proliferation**
-
-Without Golden Paths:
-
-```
-Team A: Creates Python pipeline (50 lines)
-Team B: Creates Python pipeline (48 lines, slightly different)
-Team C: Creates Python pipeline (52 lines, more differences)
-Team D: Creates Java pipeline from scratch
-Team E: Copies Team A's pipeline, modifies it
-
-Result:
-- 50 similar but different pipeline configs
-- Security update needed → Update 50 pipelines manually
-- New best practice → Adoption takes months
-- No consistency across teams
-- High maintenance burden
-```
-
-**The Golden Path Solution**
-
-> **"The easiest path should also be the best path"**
-
-```
-Golden Path Template (Python)
-      ↓
-Maintained by Platform Team
-      ↓
-Used by 50 teams
-      ↓
-Update once → All teams benefit
-      ↓
-Consistency + Best Practices Built-In
-```
-
-**Golden Path Characteristics in uFawkesPipe**:
-
-1. **Opinionated**: Embeds best practices by default via `.fawkespipe.yml`
-2. **Easy to Use**: 10-20 lines to get started with a template
-3. **Batteries Included**: Security, testing, quality gates built-in
-4. **Customizable**: Escape hatches for edge cases via `advanced` config
-5. **Self-Service**: Teams use templates without platform team help
-6. **Maintained**: Platform team keeps templates updated
+- ✅ Explain what a golden path is, and what it costs
+- ✅ Write a `.fawkespipe.yml` contract and predict which pipeline steps it generates
+- ✅ Tell which contract settings take effect and which are ignored
+- ✅ Say which steps can overlap, and prove it from a run's timings
+- ✅ Compare repeat runs, and name what changed
 
 ### Success Criteria
 
 You've mastered this module when you can:
 
-- Explain the Golden Path concept and how uFawkesPipe implements it
-- Create a `.fawkespipe.yml` from a template for any application type
-- Configure pipeline stages with language-specific commands
-- Implement optimization: parallel stages, caching, resource tuning
-- Measure and improve pipeline performance
-- Use golden path templates for Java, Python, Node.js, and Go
+- Read a contract you haven't seen and list the steps it generates
+- Spot a setting in it that does nothing
+- Point at two steps that overlapped in a run of your own
+- Pass the lab's `validate.sh` (7 checks) and score 8 out of 10 on the quiz
 
 ---
 
-## 2. Theory & Concepts (20 minutes)
+## 2. What Is a Golden Path? (10 minutes)
 
-### 📺 Video: Golden Paths in uFawkesPipe (8 minutes) — *not produced yet*
+**The problem.** Picture 50 teams that each write their own pipeline. The files start out similar and drift apart. When a security step has to change, someone has to find and edit 50 files.
 
-> **[VIDEO PLACEHOLDER]** > **Script Summary** *(video not produced)*:
->
-> - Opening: Show the problem with pipeline proliferation (50 different configs)
-> - Golden Path definition: Opinionated templates with best practices built-in
-> - uFawkesPipe tour: `.fawkespipe.yml` contract, templates, Woodpecker stages
-> - Demo: Create `.fawkespipe.yml` from template → customize → pipeline runs
-> - Show optimization: parallel stages, caching, resource tuning
-> - Closing: "From a 200-line legacy Jenkinsfile to a 20-line contract"
+A **golden path** is one answer. Spotify's engineers, who use the term for their own tooling, define it as [the "opinionated and supported" path to "build something"](https://engineering.atspotify.com/2020/08/how-we-use-golden-paths-to-solve-fragmentation-in-our-software-ecosystem). "Opinionated" means someone has made the choices for you. "Supported" means someone keeps them working. The same article warns that a path can hide so much that people stop understanding what runs under it. That is why this module has you read the generated file.
 
-### What is a Golden Path in uFawkesPipe?
+In uFawkesPipe, the golden path for a pipeline has two parts:
 
-A **Golden Path** in uFawkesPipe is a pre-configured `.fawkespipe.yml` template that embeds platform best practices. Teams customize a template instead of writing pipeline configuration from scratch.
+1. **A contract**, `.fawkespipe.yml`. Your team owns it. It names the stages you want.
+2. **A generator**, `scripts/generate_woodpecker_yml.py`. The platform team owns it. It turns each enabled stage into a step in `.woodpecker.yml`, the file Woodpecker runs.
 
-**Traditional (Write from Scratch)**:
-
-```yaml
-# 100+ lines of Woodpecker pipeline YAML
-steps:
-  - name: lint-yaml
-    image: alpine:3.20
-    commands:
-      - yamllint .
-  - name: lint-shell
-    image: alpine:3.20
-    commands:
-      - shellcheck scripts/*.sh
-  - name: unit-tests
-    image: python:3.11
-    commands:
-      - pytest tests/
-  # ... 50 more lines
+```
+.fawkespipe.yml  →  make generate-pipeline  →  .woodpecker.yml  →  Woodpecker runs it
+ (you edit this)     (the platform team's)      (don't edit this)
 ```
 
-**Golden Path (Use Template)**:
+**What you gain**: teams get the same step for the same stage. When the platform team improves a step, each team regenerates its pipeline and gets the change.
+
+**What it costs**: you can only ask for what the generator supports. A team that needs something else has to change the generator, or leave the path. And the change isn't automatic: until a team regenerates and commits, it runs the old steps. `make check-pipeline` fails when the two files have drifted apart, so you can run it in CI.
+
+> **Think first**: which of your own team's pipelines share the most copied lines? That is where a golden path would help most.
+
+---
+
+## 3. From Contract to Pipeline (15 minutes)
+
+### A complete, working contract
+
+This is the contract you write in the lab. It is all the generator needs:
 
 ```yaml
-# 20 lines - customize and go!
 app:
-  name: my-app
-  type: service
+  name: my-golden-path-app
   language: python
-  version: 1.0.0
-
-build:
-  builder: cnb
-  cnb:
-    builder: paketobuildpacks/builder:base
-  image:
-    registry: docker.io
-    namespace: myorg
-    name: my-app
-    tags: ["${GIT_COMMIT_SHORT}", "latest"]
 
 stages:
   lint:
     enabled: true
     commands:
       - language: python
-        cmd: ruff check src/ && black --check src/
-
+        cmd: pip install -q ruff && ruff check .
   test:
     enabled: true
     commands:
       - language: python
-        cmd: pytest tests/ --cov=src --cov-report=xml
-    coverage:
-      threshold: 75
-
-  sast:
-    enabled: true
-    sonarqube:
-      qualityGate: true
-    trivy:
-      enabled: true
-
-  dependency_scan:
-    enabled: true
-    tools: [trivy]
-
-  build:
-    enabled: true
-
-  image_scan:
-    enabled: true
-    severity: CRITICAL
-    fail_on: CRITICAL
-
-  push:
-    enabled: true
-
-advanced:
-  timeout: 30
-  parallel:
-    enabled: true
-  artifacts:
-    retention: 30
-```
-
-**Result**: 90% less boilerplate, 100% best practices
-
-### How uFawkesPipe Implements Golden Paths
-
-uFawkesPipe provides Golden Paths through:
-
-1. **Template Repository**: a starter contract, `.fawkespipe.yml.example` at the uFawkesPipe repo root, and the uFawkesDevX Cookiecutter templates (each has a `.fawkespipe.yml`). `examples/` holds only a contract-migration example
-2. **Contract Validation**: `scripts/generate_woodpecker_yml.py` validates and generates pipeline
-3. **Standard Stages**: All templates use the same stage structure
-4. **Language Detection**: Templates for Python, Java, Node.js, Go
-5. **Extensibility**: `advanced` section for customization without forking
-
----
-
-## 3. uFawkesPipe Pipeline Architecture (10 minutes)
-
-### Standard Pipeline Stages
-
-Every pipeline in uFawkesPipe follows standardized stages (from `.fawkespipe.yml`):
-
-| # | Stage | Steps | Parallel | Branch Gate |
-|---|-------|-------|----------|-------------|
-| 1 | **validate** | `init` → `lint-yaml` + `lint-shell` | Yes (lint) | None |
-| 2 | **test** | `unit-tests` + `integration-tests` + `contract-tests` | Yes | None |
-| 3 | **security** | `secrets-scan` → `vuln-scan-fs` → `vuln-scan-image` | Sequential | `vuln-scan-image`: main only |
-| 4 | **build** | `build-image` | — | main only |
-| 5 | **publish** | `upload-defectdojo` | — | main only |
-| 6 | **deploy** | `notify-obs` | — | main only |
-
-### The `.fawkespipe.yml` Contract
-
-Applications define their pipeline behavior via `.fawkespipe.yml` at the repo root:
-
-```yaml
-app:
-  name: my-app
-  type: service
-  language: python
-  version: 1.0.0
-
-build:
-  builder: cnb
-  cnb:
-    builder: paketobuildpacks/builder:base
-    env:
-      BP_CPYTHON_VERSION: "3.11"
-  image:
-    registry: docker.io
-    namespace: myorg
-    name: my-app
-    tags: ["${GIT_COMMIT_SHORT}", "latest"]
-
-stages:
-  lint:
-    enabled: true
-    commands:
-      - language: python
-        cmd: ruff check src/ && black --check src/
-
-  test:
-    enabled: true
-    commands:
-      - language: python
-        cmd: pytest tests/ --cov=src --cov-report=xml
-    coverage:
-      enabled: true
-      threshold: 75
-
-  sast:
-    enabled: true
-    sonarqube:
-      enabled: true
-      qualityGate: true
-    trivy:
-      enabled: true
-
+        cmd: pip install -q -r requirements.txt pytest && python -m pytest
   dependency_scan:
     enabled: true
     tools:
       - trivy
-
-  build:
-    enabled: true
-
-  image_scan:
-    enabled: true
-    severity: CRITICAL
-    fail_on: CRITICAL
-
-  push:
-    enabled: true
-
-advanced:
-  timeout: 30
-  parallel:
-    enabled: true
-  artifacts:
-    retention: 30
-  workspace:
-    cleanup: true
 ```
 
-The `scripts/generate_woodpecker_yml.py` script translates `.fawkespipe.yml` into Woodpecker's native `.woodpecker.yml`.
+It generates three steps: `lint`, `test` and `dependency-scan`.
 
-### Golden Path Templates
+Each step starts in a clean container, so each command installs what it needs. The image comes from `app.language`:
 
-uFawkesPipe provides Golden Paths through `.fawkespipe.yml.example` (repo root) and the uFawkesDevX templates:
+| `app.language` | Image for `lint` and `test` |
+|---|---|
+| `python` | `python:3.12-slim` |
+| `java` | `maven:3.9-eclipse-temurin-21` |
+| `nodejs` | `node:20-slim` |
+| `go` | `golang:1.22` |
 
-| Template | Language | Framework |
-|----------|----------|-----------|
-| `.fawkespipe-python-flask.yml` | Python 3.11 | Flask |
-| `.fawkespipe-java-maven.yml` | Java 17 | Spring Boot |
-| `.fawkespipe-nodejs-express.yml` | Node.js 20 | Express |
-| `.fawkespipe-go.yml` | Go 1.22 | net/http |
+Any other language stops the generator with an error.
 
-Each template includes:
-- **App metadata** (name, type, language, version)
-- **Build config** (CNB builder, image registry, tags)
-- **Standard stages** (lint, test, sast, dependency_scan, build, image_scan, push)
-- **Language-specific commands** for each stage
-- **Optimization config** (parallel, caching, timeout)
+### The stages you can enable
+
+| Stage | What its step does | Needs |
+|---|---|---|
+| `lint`, `test` | Runs your command | A command for your language |
+| `sast` | SonarQube scan, then Trivy and Bandit | SonarQube and a token. Module 7 covers its known faults in v2.0.x |
+| `dependency_scan` | Trivy or OSV-Scanner over the repo's files. Fails on any finding | Nothing |
+| `build` | Builds an image with Buildpacks and pushes it to Docker Hub (`builder: cnb`, the default), or runs `docker build` (`builder: docker`) | Registry secrets and the Docker socket |
+| `image_scan` | Trivy over the built image. Fails on any finding | A built image |
+| `dast` | OWASP ZAP against a running app | `target_url` |
+| `defectdojo` | Uploads the scan reports | DefectDojo and a token |
+| `push` | `docker push`, only with `builder: docker` | Registry sign-in |
+| `deploy` | Starts the image with Docker, Compose or SSH | A tagged image. Module 8 covers its known faults |
+| `notify_obs` | Sends a deployment event to uFawkesObs | The `dora_ingestion_url` secret |
+
+### Settings that look real but do nothing
+
+The contract format accepts more than the generator reads. At v2.0.1 it ignores these without a warning:
+
+| Setting | What you might expect | What happens |
+|---|---|---|
+| `advanced.parallel` | Steps run side by side | Ignored. See Section 4 for what does decide it |
+| `advanced.timeout` | The run stops after that many minutes | Becomes a comment in `.woodpecker.yml`. Set the timeout in Woodpecker's repo settings |
+| `stages.test.coverage.threshold` | The run fails under that coverage | Ignored. Put it in your test command, for example `pytest --cov=src --cov-fail-under=75` |
+| `stages.dependency_scan.fail_on`, `stages.image_scan.severity` and `fail_on` | Only serious findings fail the run | Ignored. Any finding fails the step |
+| `stages.lint.dockerfile` | The Dockerfile is linted | Ignored. Add a linter to your lint command |
+| `build.image.registry` and `tags` | The image goes there with those tags | Ignored. The generator reads only `namespace` and `name` |
+| `kubernetes`, `notifications`, `resources` | Deployments, messages, limits | No step is generated |
+
+There is no cache setting. `lint` and `test` install their packages again on every run, which you will see in the lab's timings.
+
+**The habit to take away**: after you edit a contract, regenerate and read `.woodpecker.yml`. If your setting isn't there, it does nothing.
+
+### Starting from an example
+
+uFawkesPipe's `examples/` folder has four contracts. We ran each through the v2.0.1 generator:
+
+| File | Result |
+|---|---|
+| `.fawkespipe-python-flask.yml` | Generates six steps |
+| `.fawkespipe-go.yml` | Generates six steps |
+| `.fawkespipe-java-maven.yml` | Stops: `unsupported dependency_scan.tools` |
+| `.fawkespipe-nodejs-express.yml` | Stops: `unsupported dependency_scan.tools` |
+
+The Java and Node.js files list two scanners, and the generator accepts one. Change `tools` to `[trivy]` and both generate six steps. `.fawkespipe.yml.example` has the same fault.
+
+Generating isn't the same as running. All four enable `sast` and `build`, so they need SonarQube and registry secrets before a run can pass.
 
 ---
 
-## 4. Pipeline Optimization in uFawkesPipe (10 minutes)
+## 4. What Runs in Parallel, and How to Measure It (10 minutes)
 
-> **Correction (2026-11-20).** Running Lab 01 against uFawkesPipe v2.0.0 showed that the generator ignores `advanced.parallel` and has no build-cache, resource or incremental-build settings (`advanced.timeout` becomes a comment only). Steps with no `depends_on` start together, and that is the parallelism you get. The examples below that set `advanced.parallel`, caching or `resources` describe intended behaviour, not what v2.0.0 does; the lab measures what it does. Rewrite tracked in a follow-up issue.
+Woodpecker runs steps one after another, in file order, until any step has a `depends_on`. From then on, it starts every step that has none at the same time, and the others wait for the steps they name ([Woodpecker's workflow syntax](https://woodpecker-ci.org/docs/usage/workflow-syntax)).
 
-### Technique 1: Parallel Execution
+The generator writes one `depends_on`: `test` waits for `lint`. No other step gets one. So `lint` and `dependency-scan` start together.
 
-Run independent stages simultaneously:
+By the same rule, a `build` step doesn't wait for your tests: it has no `depends_on` either. Don't read the order of steps in the file as a promise that a failed test stops what comes after it.
 
-```yaml
-advanced:
-  parallel:
-    enabled: true
+**Predict before you look.** `lint` takes 8 seconds, `dependency-scan` takes 12 and `test` takes 9. They follow a `clone` that takes about 4. How long is the run, and when does `test` start?
+
+<details>
+<summary>What the lab's run showed</summary>
+
+```
+build 2: success, total 26s
+  clone             success  start +1s   dur 3s
+  lint              success  start +4s   dur 8s
+  dependency-scan   success  start +4s   dur 12s
+  test              success  start +16s  dur 9s
 ```
 
-This enables parallel execution for stages that support it (lint steps, test steps).
+`lint` and `dependency-scan` started at the same second. `test` started at +16s, when the slower of the two ended, and not at +12s, when `lint` ended. The file, and Woodpecker's own rule, would have you expect +12s. The timings show what happened.
+</details>
 
-**Example - Parallel Linting**:
+### Measure, change one thing, measure again
 
-```yaml
-stages:
-  lint:
-    enabled: true
-    commands:
-      - language: python
-        cmd: ruff check src/
-      - language: python
-        cmd: black --check src/
-      - language: dockerfile
-        cmd: hadolint Dockerfile
-```
+Woodpecker's API gives each step's start and end, and its run page shows the same as bars. The lab has the command.
 
-**Before**: 3 minutes (sequential)
-**After**: 1 minute (parallel)
-**Improvement**: 3x faster ⚡
+1. Run the pipeline three times and write down each step's time. The first run is often slower, because it downloads images.
+2. Find the step on the longest path. Making a step faster shortens the run only if other steps wait for it.
+3. Change one thing.
+4. Run it three times again and compare.
 
-### Technique 2: Build Caching
-
-Cache dependencies between builds using CNB build cache:
-
-```yaml
-advanced:
-  timeout: 30
-  # CNB builder automatically caches layers
-  # CNB buildpack layers cached between builds
-```
-
-**How it works**:
-- CNB builder caches buildpack layers between builds
-- Dependencies downloaded once, reused across builds
-- Cache invalidated only when lockfiles change
-
-**Before**: 2 minutes downloading dependencies every build
-**After**: 10 seconds (cached)
-**Improvement**: 12x faster on dependencies ⚡
-
-### Technique 3: Resource Optimization
-
-Right-size your build containers:
-
-```yaml
-advanced:
-  timeout: 30
-  # Resource limits applied to build containers
-```
-
-**Resource Profiles**:
-
-```yaml
-# Small builds (Python, Node.js)
-resources:
-  requests:
-    memory: "512Mi"
-    cpu: "500m"
-  limits:
-    memory: "1Gi"
-    cpu: "1000m"
-
-# Medium builds (Java, Go)
-resources:
-  requests:
-    memory: "2Gi"
-    cpu: "1000m"
-  limits:
-    memory: "4Gi"
-    cpu: "2000m"
-
-# Large builds
-resources:
-  requests:
-    memory: "8Gi"
-    cpu: "4000m"
-  limits:
-    memory: "16Gi"
-    cpu: "8000m"
-```
-
-**Benefit**: Faster scheduling, lower costs, better resource utilization
-
-### Technique 4: Incremental Builds (Advanced)
-
-Configure stages to only run when needed:
-
-```yaml
-stages:
-  test:
-    enabled: true
-    commands:
-      - language: python
-        cmd: pytest tests/ --cov=src --cov-report=xml
-    # Only run on code changes (configured in Woodpecker)
-```
-
-Woodpecker supports conditional execution via `when` conditions in the generated `.woodpecker.yml`.
+Three runs are few. If the gap between "before" and "after" is no bigger than the gap between two runs of the same pipeline, you haven't shown an improvement.
 
 ---
 
-## 5. Golden Path Templates by Language (10 minutes)
+## 5. Hands-On Lab (about 30 minutes)
 
-### Python Flask Template
+➡️ **[Lab 01: Build Your Golden Path Pipeline](../../yellow-belt/module-06-golden-path/lab-01/instructions.md)**
 
-```yaml
-# .fawkespipe.yml for Python Flask
-app:
-  name: flask-api
-  type: service
-  language: python
-  version: 1.0.0
+You will:
 
-build:
-  builder: cnb
-  cnb:
-    builder: paketobuildpacks/builder:base
-    env:
-      BP_CPYTHON_VERSION: "3.11"
-  image:
-    registry: docker.io
-    namespace: myorg
-    name: flask-api
-    tags:
-      - "${GIT_COMMIT_SHORT}"
-      - "latest"
+1. Read the contracts of two golden-path repos
+2. Write a contract for a scaffolded Flask app and generate its pipeline
+3. Push it to GitHub and activate the repo in Woodpecker
+4. Run it and find the steps that overlapped
+5. Compare the timings of repeat runs
 
-stages:
-  lint:
-    enabled: true
-    commands:
-      - language: python
-        cmd: |
-          pip install pylint black flake8
-          pylint src/ --fail-under=8.0
-          black --check src/
-          flake8 src/
-
-  test:
-    enabled: true
-    commands:
-      - language: python
-        cmd: |
-          pip install pytest pytest-cov
-          pytest tests/ --cov=src --cov-report=xml --cov-report=html
-    coverage:
-      enabled: true
-      threshold: 75
-      report: coverage.xml
-
-  sast:
-    enabled: true
-    sonarqube:
-      enabled: true
-      projectKey: flask-api
-      sources: src/
-      qualityGate: true
-    trivy:
-      enabled: true
-
-  dependency_scan:
-    enabled: true
-    tools:
-      - trivy
-
-  build:
-    enabled: true
-
-  image_scan:
-    enabled: true
-    severity: CRITICAL
-    fail_on: CRITICAL
-
-  push:
-    enabled: true
-
-advanced:
-  timeout: 30
-  parallel:
-    enabled: true
-  workspace:
-    cleanup: true
-```
-
-### Java Spring Boot Template
-
-```yaml
-# .fawkespipe.yml for Java Spring Boot
-app:
-  name: spring-boot-api
-  type: service
-  language: java
-  version: 1.0.0
-
-build:
-  builder: cnb
-  cnb:
-    builder: paketobuildpacks/builder:base
-    env:
-      BP_JVM_VERSION: "17"
-      BP_MAVEN_BUILD_ARGUMENTS: "-DskipTests=true -Dmaven.javadoc.skip=true"
-  image:
-    registry: docker.io
-    namespace: myorg
-    name: spring-boot-api
-    tags:
-      - "${GIT_COMMIT_SHORT}"
-      - "${GIT_BRANCH}"
-      - "latest"
-
-stages:
-  lint:
-    enabled: true
-    commands:
-      - language: java
-        cmd: mvn checkstyle:check
-    dockerfile:
-      enabled: true
-
-  test:
-    enabled: true
-    commands:
-      - language: java
-        cmd: mvn test
-    coverage:
-      enabled: true
-      threshold: 80
-      report: target/site/jacoco/jacoco.xml
-
-  sast:
-    enabled: true
-    sonarqube:
-      enabled: true
-      projectKey: spring-boot-api
-      sources: src/main/java
-      exclusions: "**/test/**"
-      qualityGate: true
-
-  dependency_scan:
-    enabled: true
-    tools:
-      - owasp-dependency-check
-      - trivy
-
-  build:
-    enabled: true
-
-  image_scan:
-    enabled: true
-    severity: HIGH,CRITICAL
-    fail_on: CRITICAL
-
-  push:
-    enabled: true
-
-kubernetes:
-  enabled: false
-  namespace: production
-  manifests:
-    path: k8s/
-    files:
-      - deployment.yaml
-      - service.yaml
-
-advanced:
-  timeout: 45
-  workspace:
-    cleanup: true
-  artifacts:
-    paths:
-      - target/*.jar
-    retention: 30
-```
-
-### Node.js Express Template
-
-```yaml
-# .fawkespipe.yml for Node.js Express
-app:
-  name: node-api
-  type: service
-  language: nodejs
-  version: 1.0.0
-
-build:
-  builder: cnb
-  cnb:
-    builder: paketobuildpacks/builder:base
-    env:
-      BP_NODE_VERSION: "20"
-  image:
-    registry: docker.io
-    namespace: myorg
-    name: node-api
-    tags:
-      - "${GIT_COMMIT_SHORT}"
-      - "latest"
-
-stages:
-  lint:
-    enabled: true
-    commands:
-      - language: nodejs
-        cmd: npm run lint
-
-  test:
-    enabled: true
-    commands:
-      - language: nodejs
-        cmd: npm test -- --coverage
-    coverage:
-      enabled: true
-      threshold: 80
-      report: coverage/lcov.info
-
-  sast:
-    enabled: true
-    sonarqube:
-      enabled: true
-      projectKey: node-api
-      sources: src/
-      qualityGate: true
-
-  dependency_scan:
-    enabled: true
-    tools:
-      - trivy
-
-  build:
-    enabled: true
-
-  image_scan:
-    enabled: true
-    severity: CRITICAL
-    fail_on: CRITICAL
-
-  push:
-    enabled: true
-
-advanced:
-  timeout: 30
-  parallel:
-    enabled: true
-```
-
-### Go Template
-
-```yaml
-# .fawkespipe.yml for Go HTTP service
-app:
-  name: go-api
-  type: service
-  language: go
-  version: 1.0.0
-
-build:
-  builder: cnb
-  cnb:
-    builder: paketobuildpacks/builder:base
-    env:
-      BP_GO_VERSION: "1.22"
-  image:
-    registry: docker.io
-    namespace: myorg
-    name: go-api
-    tags:
-      - "${GIT_COMMIT_SHORT}"
-      - "latest"
-
-stages:
-  lint:
-    enabled: true
-    commands:
-      - language: go
-        cmd: golangci-lint run
-
-  test:
-    enabled: true
-    commands:
-      - language: go
-        cmd: go test -v -cover ./...
-    coverage:
-      enabled: true
-      threshold: 75
-      report: coverage.xml
-
-  sast:
-    enabled: true
-    trivy:
-      enabled: true
-
-  dependency_scan:
-    enabled: true
-    tools:
-      - trivy
-
-  build:
-    enabled: true
-
-  image_scan:
-    enabled: true
-    severity: CRITICAL
-    fail_on: CRITICAL
-
-  push:
-    enabled: true
-
-advanced:
-  timeout: 30
-  parallel:
-    enabled: true
-```
-
----
-
-## 6. Measuring Pipeline Performance (5 minutes)
-
-### Build Time Metrics
-
-Track and visualize build performance in Woodpecker UI and Grafana:
-
-### Key Metrics to Track
-
-```promql
-# Average build time
-avg(woodpecker_build_duration_seconds{job="my-app"})
-
-# Build success rate
-sum(rate(woodpecker_build_result{result="success"}[7d])) /
-sum(rate(woodpecker_build_result[7d])) * 100
-
-# Slowest pipeline stages
-topk(5, avg(woodpecker_stage_duration_seconds) by (stage))
-
-# Build time trend
-rate(woodpecker_build_duration_seconds[1d])
-
-# Cache hit rate (CNB)
-rate(cnb_cache_hit_total[5m]) / rate(cnb_cache_request_total[5m])
-```
-
-### Woodpecker UI Metrics
-
-In Woodpecker UI, you can view:
-- Build duration per stage
-- Success/failure rate per repository
-- Stage-level timing
-- Artifact sizes
-
----
-
-## 7. Hands-On Lab (20 minutes)
-
-### Lab Overview
-
-You'll use the running uFawkesPipe stack to:
-1. Read the `python-fawkes-path` and `java-fawkes-path` golden-path contracts
-2. Write a `.fawkespipe.yml` for a scaffolded Python Flask app and generate its `.woodpecker.yml`
-3. Push to GitHub and activate the repo in Woodpecker
-4. Run the pipeline and see which steps run in parallel
-5. Read per-step timings from the Woodpecker API and compare repeat runs
-
-**Time Estimate**: about 30 minutes
-**Difficulty**: Intermediate (Module 5 complete required)
-**Auto-Graded**: Yes
-**Points**: 100
-
-### Lab Environment
-
-**Prerequisites**: uFawkesPipe v2.0.1 and uFawkesDevX v1.2.0 (see the lab)
-
-**Get uFawkesPipe** (the tag the lab was run against; never `main`):
-
-```bash
-git clone --branch v2.0.1 --depth 1 https://github.com/paruff/uFawkesPipe.git
-cd uFawkesPipe && make up
-```
-
-- ✅ Woodpecker CI at http://localhost:8000
-- SonarQube and Portainer are optional here; the lab needs only the Woodpecker server and agent
-
-➡️ **[Lab 01: Build Your Golden Path Pipeline](yellow-belt/module-06-golden-path/lab-01/instructions.md)**
-
-This lab walks you through writing a golden path contract, running the generated pipeline, and measuring its step timings.
-
+**Prerequisites**: the stack and accounts from Module 5's lab
 **Validation**: `bash yellow-belt/module-06-golden-path/lab-01/validate.sh`
 
 ---
 
-## 7. Knowledge Check (5 minutes)
+## 6. Knowledge Check (5 minutes)
 
-### Quiz: Golden Path Pipelines with uFawkesPipe
-
-**Instructions**: Answer all 10 questions. You need 8/10 (80%) to pass. Unlimited attempts allowed.
+**Instructions**: Answer all 10 questions without looking back. You need 8/10 (80%) to pass. Unlimited attempts allowed.
 
 #### Question 1
 
-**What is a "Golden Path" in uFawkesPipe?**
+**What is a golden path?**
 
 - [ ] A) The fastest build configuration
-- [x] B) An opinionated, easy-to-use template with best practices built-in
+- [x] B) A supported, opinionated way to do a common task
 - [ ] C) A deployment strategy
 - [ ] D) A security scanning tool
 
-**Explanation**: A **Golden Path** is an opinionated template that makes the easy path also the best path — best practices built-in.
+**Explanation**: It makes one good way easy. Teams can still leave it when it doesn't fit.
 
 ---
 
 #### Question 2
 
-**In uFawkesPipe, what file defines the pipeline contract?**
+**Which file do you edit to change your pipeline?**
 
-- [ ] A) Makefile
-- [ ] B) .woodpecker.yml
-- [x] C) .fawkespipe.yml
-- [ ] D) pipeline.yaml
+- [ ] A) `Makefile`
+- [ ] B) `.woodpecker.yml`
+- [x] C) `.fawkespipe.yml`
+- [ ] D) `pipeline.yaml`
 
-**Explanation**: The **`.fawkespipe.yml`** is the standard pipeline contract. It's translated to `.woodpecker.yml` by `scripts/generate_woodpecker_yml.py`.
+**Explanation**: `.woodpecker.yml` is generated. An edit there is lost the next time someone runs `make generate-pipeline`.
 
 ---
 
 #### Question 3
 
-**How does uFawkesPipe enable parallel execution?**
+**A contract enables `lint`, `test` and `dependency_scan`. Which steps start together?**
 
-- [ ] A) Run all stages in parallel
-- [ ] B) Set `advanced.parallel.enabled: true` in `.fawkespipe.yml`
-- [x] C) Enable stages that do not depend on each other (steps with no `depends_on` start together)
-- [ ] D) Run multiple pipelines simultaneously
+- [ ] A) All three
+- [x] B) `lint` and `dependency-scan`
+- [ ] C) `lint` and `test`
+- [ ] D) None, unless `advanced.parallel` is on
 
-**Explanation**: v2.0.0 ignores `advanced.parallel`. The generator gives `test` a `depends_on: [lint]` and leaves other steps (such as `dependency-scan`) without one, so those start together with `lint`.
+**Explanation**: `test` has `depends_on: [lint]`. The other two have none. `advanced.parallel` is ignored.
 
 ---
 
 #### Question 4
 
-**How does uFawkesPipe cache dependencies between builds?**
+**Your second run is as slow as your first in the `test` step. Why?**
 
-- [ ] A) Uses a faster Maven mirror
-- [x] B) CNB buildpack layers are cached between builds
-- [ ] C) Downloads dependencies manually
-- [ ] D) Skips dependency resolution
+- [ ] A) The cache is full
+- [x] B) The pipeline has no dependency cache, so `pip install` runs again every time
+- [ ] C) `advanced.timeout` is too high
+- [ ] D) Woodpecker runs one step at a time
 
-**Explanation**: **Cloud Native Buildpacks (CNB)** caches buildpack layers between builds. Dependencies downloaded once, reused across builds.
+**Explanation**: Each step starts in a clean container, and the generator sets up no cache.
 
 ---
 
 #### Question 5
 
-**What does the `advanced.timeout` setting control?**
+**You set `advanced.timeout: 30`. What does it do?**
 
-- [ ] A) Git clone timeout
-- [x] B) Pipeline timeout in minutes
-- [ ] C) Test timeout
-- [ ] D) Docker pull timeout
+- [ ] A) Stops the run after 30 minutes
+- [ ] B) Stops each step after 30 minutes
+- [x] C) Adds a comment to `.woodpecker.yml`
+- [ ] D) Makes the generator fail
 
-**Explanation**: **`advanced.timeout`** sets the maximum pipeline runtime in minutes (default: 60).
+**Explanation**: Set the real timeout in the repo's settings in Woodpecker.
 
 ---
 
 #### Question 6
 
-**Which stage in uFawkesPipe runs security scanning?**
+**Which stage fails the run when a package in `requirements.txt` has a known vulnerability?**
 
-- [ ] A) validate
-- [ ] B) test
-- [x] C) security
-- [ ] D) build
+- [ ] A) `lint`
+- [ ] B) `test`
+- [x] C) `dependency_scan`
+- [ ] D) `notify_obs`
 
-**Explanation**: The **security** stage runs `secrets-scan` (Gitleaks), `vuln-scan-fs` (Trivy filesystem), and `vuln-scan-image` (Trivy image scan).
+**Explanation**: It runs Trivy (or OSV-Scanner) over the repo's files and fails on any finding.
 
 ---
 
 #### Question 7
 
-**How do you customize a Golden Path template for your application?**
+**The platform team improves the `dependency-scan` step. When does your pipeline get it?**
 
-- [ ] A) Fork the template repository
-- [x] B) Copy template, modify `.fawkespipe.yml` with your app details
-- [ ] C) Write a new shared Makefile library
-- [ ] D) Create a new Woodpecker plugin
+- [ ] A) At once
+- [ ] B) At your next push
+- [x] C) After you regenerate `.woodpecker.yml` and commit it
+- [ ] D) Never
 
-**Explanation**: Copy a template (`.fawkespipe.yml.example` or a uFawkesDevX Cookiecutter template), customize `app`, `build`, `stages`, and `advanced` sections for your application.
+**Explanation**: Woodpecker runs the committed file. `make check-pipeline` tells you when it has fallen behind.
 
 ---
 
 #### Question 8
 
-**What does `stages.test.coverage.threshold` control?**
+**You want the run to fail when test coverage is under 75%. What works at v2.0.1?**
 
-- [ ] A) Number of tests to run
-- [x] B) Minimum code coverage percentage required
-- [ ] C) Test timeout
-- [ ] D) Test parallelism
+- [ ] A) `stages.test.coverage.threshold: 75`
+- [x] B) `--cov-fail-under=75` in the test command
+- [ ] C) `advanced.coverage: 75`
+- [ ] D) Nothing
 
-**Explanation**: **`coverage.threshold`** sets the minimum code coverage percentage (e.g., 80%). Pipeline fails if coverage is below threshold.
+**Explanation**: The generator runs your command as you wrote it and ignores `coverage`.
 
 ---
 
 #### Question 9
 
-**Which uFawkesPipe component builds container images?**
+**What builds the image when `build.builder` is `cnb`?**
 
-- [ ] A) Woodpecker Server
+- [ ] A) Your `Dockerfile`
 - [ ] B) SonarQube
-- [x] C) CNB Builder (Cloud Native Buildpacks)
+- [x] C) Cloud Native Buildpacks, through `pack build`
 - [ ] D) Portainer
 
-**Explanation**: **CNB Builder** (Cloud Native Buildpacks) builds OCI-compliant container images without Dockerfiles, using buildpacks.
+**Explanation**: Buildpacks need no `Dockerfile`. The same step also pushes the image.
 
 ---
 
 #### Question 10
 
-**How do you measure pipeline performance in uFawkesPipe?**
+**You changed a command, and one run went from 26 to 25 seconds. What have you shown?**
 
-- [ ] A) Only check Woodpecker UI
-- [x] B) Track build duration, success rate, stage timing in Woodpecker UI and Prometheus/Grafana
-- [ ] C) Manually time each build
-- [ ] D) Only measure total pipeline time
+- [ ] A) The change made the pipeline faster
+- [x] B) Not much yet: compare several runs before and after
+- [ ] C) The cache works
+- [ ] D) `test` runs in parallel
 
-**Explanation**: Track **build duration, success rate, stage timing** in Woodpecker UI, and export metrics to Prometheus/Grafana for visualization.
+**Explanation**: In the lab, runs of an unchanged pipeline took 26 and 25 seconds. A gap that size is normal variation.
 
 ---
 
 ### Quiz Results
 
-**Score: X / 10**
-
-- ✅ **Passed** (8+): Excellent! You understand Golden Paths with uFawkesPipe.
-- ❌ **Not Yet** (<8): Review the theory section and try again.
-
-**Incorrect answers?** Each question links back to the relevant section for review.
+- ✅ **Passed** (8+): go on to the lab, or to Module 7 if you've done it.
+- ❌ **Not yet** (<8): questions 1, 2 and 7 are in Section 2, questions 5, 6, 8 and 9 in Section 3, and questions 3, 4 and 10 in Sections 3 and 4.
 
 ---
 
-## 8. Reflection & Next Steps (5 minutes)
+## 7. Reflection & Next Steps (5 minutes)
 
-### What You Learned
+1. Which setting on this page did you expect to work?
+2. What would your team lose by taking a golden path, and what would it gain?
+3. What would you measure to know whether it helped?
 
-✅ **You now know**:
-- The Golden Path concept and how uFawkesPipe implements it via `.fawkespipe.yml`
-- How to create and customize pipeline contracts for different languages
-- How to configure pipeline stages with language-specific commands
-- How to implement optimization: parallel execution, build caching, resource tuning
-- How to measure and improve pipeline performance
-
-✅ **You can now**:
-- Create a `.fawkespipe.yml` from a template for any application
-- Configure pipeline stages with language-specific commands
-- Implement optimization: parallel stages, caching, resource tuning
-- Measure and improve pipeline performance using Woodpecker UI and metrics
-
-### How This Connects to Your Work
-
-**For Developers**:
-- You can now set up optimized CI for any project in minutes
-- No more "works on my machine" — consistent containerized builds
-- Immediate feedback on every commit with fast pipelines
-
-**For Platform Engineers**:
-- You understand how to maintain and evolve Golden Path templates
-- You can help teams optimize their pipelines
-- You see how standardization reduces maintenance burden
-
-**For Leaders**:
-- You understand how Golden Paths reduce maintenance by 90%+
-- You see how optimization directly improves DORA metrics
-- You can articulate the business value of pipeline standardization
-
-### Reflection Questions
-
-1. **What surprised you most about Golden Paths in uFawkesPipe?**
-2. **How does your current pipeline configuration compare?**
-3. **What optimization would have the biggest impact on your team?**
-4. **Who on your team should go through this module?**
+**Come back in a few days** and answer from memory: which steps start together, and why?
 
 ### Preview: Module 7
 
-**Next Up: Security Scanning & Quality Gates**
-
-In Module 7, you'll learn:
-- Deep dive into SAST with SonarQube
-- Dependency scanning with Trivy and OSV-Scanner
-- Container image scanning
-- DAST with OWASP ZAP
-- DefectDojo integration for findings management
-- Building security into every pipeline stage
-
-**Time**: 60 minutes
-**Prerequisites**: Module 6 complete ✅
+**Security Scanning & Quality Gates** adds a planted vulnerability, a leaked secret, and SonarQube to the same kind of pipeline.
 
 ---
 
 ## Module Completion
 
-### ✅ You've Completed Module 6
-
 **Next Steps**:
 
 1. ✅ Mark this module complete in your Backstage profile
-2. 📊 View your progress on the Dojo dashboard
-3. 💬 Share your completion in [Show and tell](https://github.com/paruff/uFawkesDojo/discussions/categories/show-and-tell) (optional!)
-4. ➡️ **Continue to Module 7** when ready
+2. 💬 Share your completion in [Show and tell](https://github.com/uFawkes/uFawkesDojo/discussions/categories/show-and-tell) (optional)
+3. ➡️ **Continue to Module 7** when ready
 
-**Time Investment**: 60 minutes
-**Skills Gained**: Golden Path templates, pipeline optimization, performance measurement
 **Progress**: 2 of 4 modules toward Yellow Belt (50% complete)
 
----
-
-**Questions or Issues?**
-- 💬 Ask in [GitHub Discussions](https://github.com/paruff/uFawkesDojo/discussions) ([Q&A](https://github.com/paruff/uFawkesDojo/discussions/categories/q-a))
-- 📧 Email: dojo@ufawkes.dev
-- 🐛 Report bugs: [GitHub Issues](https://github.com/paruff/fawkes/issues)
-
-**Feedback?**
-- Rate this module (takes 30 seconds)
-- Suggest improvements
-- Help us make the dojo better!
+**Questions or issues?** Ask in [Q&A](https://github.com/uFawkes/uFawkesDojo/discussions/categories/q-a), or report a bug in [GitHub Issues](https://github.com/uFawkes/uFawkesDojo/issues).
 
 ---
 
 **Module Author**: Fawkes Learning Team
-**Last Updated**: October 2026
-**Version**: 2.0
+**Last Updated**: December 2026 — rewritten to match what uFawkesPipe v2.0.1 does (#137)
+**Version**: 3.0
