@@ -49,8 +49,8 @@ commit() {
 
 echo "== uFawkesObs v1.0.0 next to uFawkesDevX"
 (
-  cd "${UFDEVX_DIR:-$HOME/dojo-labs/uFawkesDevX}/.." && git clone -q --depth 1 --branch v1.0.0 https://github.com/uFawkes/uFawkesObs.git && cd uFawkesObs &&
-    cp .env.example .env && sed -i 's/^GRAFANA_ADMIN_PASSWORD=.*/GRAFANA_ADMIN_PASSWORD=trial-only-not-secret/' .env && make init && chmod -R a+rwx data && make up-dora
+  cd "${UFDEVX_DIR:-$HOME/dojo-labs/uFawkesDevX}/.." && git clone -q --depth 1 --branch v1.0.0 https://github.com/uFawkes/uFawkesObs.git && cd uFawkesObs \
+    && cp .env.example .env && sed -i 's/^GRAFANA_ADMIN_PASSWORD=.*/GRAFANA_ADMIN_PASSWORD=trial-only-not-secret/' .env && make init && chmod -R a+rwx data && make up-dora
 ) > "$WORK/obs.log" 2>&1 || {
   echo "OBS FAILED"
   tail -5 "$WORK/obs.log"
