@@ -2,7 +2,8 @@
 
 **Traces to:** the lab review of 2026-12-25, [#52](https://github.com/uFawkes/uFawkesDojo/issues/52),
 and R2, R6 and R8 in the [curriculum spec](../compose-curriculum/spec.md).
-**Status:** Draft. Nothing here is built until the owner picks an option.
+**Status:** Draft. The owner chose uFawkesDevX to do the deploying on 2026-12-25, and to
+make it work soon rather than wait.
 
 ## Problem
 
@@ -22,62 +23,103 @@ it, and recovers it. Production here is a second copy with its own settings and 
 | Step | The learner | Proof they see |
 | --- | --- | --- |
 | 1. Release | Creates `my-first-app` from the template, commits it, builds one image tagged with the commit | `docker images` shows the commit |
-| 2. Deploy | Deploys that image to staging, then the same image to production, by hand and then with `deploy.sh` | The production address returns the commit it runs |
-| 3. Change | Edits the message, commits, builds and deploys again | The commit changes; lead time appears in `dora-api` |
+| 2. Deploy | Deploys that image to staging, then the same image to production, with uFawkesDevX's new deploy command | The production address answers, and its image carries the commit |
+| 3. Change | Edits the message, commits, builds and deploys again | Production shows the new message; lead time appears in `dora-api` |
 | 4. Break | Predicts, then deploys a version that needs a setting only staging has | Staging passes, production stops answering |
 | 5. Recover | Deploys the previous image again | Production answers; failure rate and recovery time appear |
 
 It opens with recall questions from Modules 1 to 3. It ends with one question to
 answer in writing: why did staging pass and production fail?
 
-## The decision: what does the deploying
+## What success looks like
 
-| Option | What it gives | What it costs |
-| --- | --- | --- |
-| **A. Docker Compose, with uFawkesObs for the metrics (recommended)** | A real deployment with what exists today. uFawkesObs is the Module 2 checkout; uFawkesDevX supplies the template | The uFawkesDevX services aren't used in this module |
-| B. The Score service deploys | The uFawkesDevX story as the page tells it | uFawkesDevX has to build it first. `v1.2.0` turns a spec into a Compose file and never runs it |
-| C. uFawkesPipe deploys | A real pipeline | A GitHub OAuth App and a webhook in White Belt. Module 8's lab found that the generated `deploy` step fails at the version it names |
+Module 4 is done when all of these hold:
 
-A doesn't close off B. When the Score service can deploy, `deploy.sh` is the one
-file to replace.
+1. Someone new to the Dojo finishes the lab alone, and we have their time and questions.
+2. They can say why staging passed and production failed.
+3. The DORA numbers they see come from their own releases.
+4. The nightly runs the lab's own commands, and it's green.
 
-## What was tried, and what was only read
+## What uFawkesDevX can do today
 
-Run on 2026-12-25 on Ubuntu 24.04, Docker Compose 5.8.1, uFawkesObs `v1.0.0`. The
-app was a stand-in with the template's two addresses, on a Python image already on
-the machine. **The template's own image was not built.**
+Read at `v1.2.0`, `v1.4.0` and `main` (`372b33a`), and run at `v1.2.0` and `main`.
+
+| Module 4 needs | uFawkesDevX today |
+| --- | --- |
+| An app to start from | **Has it.** All four templates build an image and answer `/health` |
+| Its spec checked and turned into something Docker can run | **Has it.** The Score service's image carries `score-compose`, which does this |
+| Something that runs the result | **Missing.** The service writes the file and stops. No issue asks for more |
+| Staging and production settings | **Missing** from the templates |
+| Going back to an earlier version | **Missing.** The Score service keeps no history (its KL-10) |
+| An event for the metrics | **Missing** for a deployment made on the laptop |
+
+Deploying to the local stack is already a goal there: it is part of the exit criterion in
+its `VISION.md`, and milestone M2.7. That milestone's issue link goes to something else.
+
+## The design
+
+One command in uFawkesDevX, which the learner runs from its folder:
+
+```bash
+make deploy APP=my-first-app ENV=staging
+make deploy APP=my-first-app ENV=production
+make deploy APP=my-first-app ENV=production VERSION=<an earlier commit>
+```
+
+It builds the image from the commit, not from unsaved files. It asks the Score service to
+turn the commit's `score.yaml` into a Compose file, starts it with the settings in
+`deploy/<environment>.env`, and waits for `/health`. It says healthy or failed, and exits
+1 on failure. For production it sends the event to `dora-api` when that address is set.
+Going back works because the image, spec and settings all belong to a commit.
+
+**It runs with the learner's own Docker access.** The Score service only translates. It
+doesn't get Docker's socket, which gives control of the whole machine. uFawkesDevX took
+that socket away from its Plugin Manager on 2026-12-18.
+
+Not needed for Module 4: the Backstage Scaffolder, Coder and uFawkesPipe.
+
+## What was tried
+
+**On GitHub's Linux machines, 2026-12-25.** The full uFawkesDevX stack, the real Python
+template, and a trial script that does what the command would do. It passed at `v1.2.0`
+and on `main`:
 
 | Tried | Result |
 | --- | --- |
-| Same image to staging, then production | Healthy in 3 seconds each |
-| A release that crashes for want of a setting | Staging passed. Production failed after 1 second with `KeyError`, and stopped answering |
-| A release that runs but fails its health check | Reported as failed after 13 seconds |
-| Deploying the previous image again | Production back in 3 seconds |
-| Events to `dora-api` | 0.70 per week, lead time and recovery time all filled in from the learner's own releases |
-| uFawkesObs memory when idle | About 430 MB for nine containers |
+| Same image to staging, then production | Healthy in 2 to 5 seconds each |
+| A changed app, again to both | Healthy; both show the new message |
+| A version that needs a setting only staging has | Staging healthy. Production exits with `KeyError` within 2 seconds |
+| The previous version, then the first one | Production healthy again in 1 to 2 seconds each |
+| The Go, Node and Java templates | Each builds and answers `/health` |
+| uFawkesObs `v1.0.0` running beside it | No port clash; all of the above passes. The 14 containers use about 1 GB of memory when idle |
 
-Three things the lab has to handle:
+The script and its runs are on the branch `spike/devx-deploy`, which isn't for merging.
 
-1. **Slow stops.** Without `init: true`, each replacement took 13 seconds instead of
+**In a sandbox, same day,** with a stand-in app and uFawkesObs `v1.0.0`: three successful
+deployments and a recovery filled in deployment frequency (0.70 per week), lead time and
+recovery time from the app's own events.
+
+**Three things the command has to handle:**
+
+1. **Slow stops.** Without `init: true`, replacing the stand-in took 13 seconds instead of
    3, because Python as the first process in a container ignores the stop signal.
-2. **Every deploy has a gap.** With the fix, about half a second. Compose replaces
-   the container; it doesn't roll over. The lab says so and doesn't claim zero downtime.
-3. **Staging would count.** uFawkesObs `v1.0.0` counts events from every environment,
-   so `deploy.sh` sends one only for production.
+2. **Every deploy has a gap**, about half a second. Compose replaces the container. The lab
+   says so and doesn't claim zero downtime.
+3. **Staging would count.** uFawkesObs `v1.0.0` counts events from every environment, so the
+   command sends one only for production.
 
-Only read, not run: uFawkesDevX `v1.2.0` source, uFawkesPipe, and the Mac steps.
+**Not tried:** a Mac, and the events on GitHub together with the real template.
 
 ## How it fits the modules around it
 
 - **Module 2** gives the stack and the five metrics. There the learner typed the
   events. Here their own releases make them.
 - **Module 3** also needs a rework, because its GitOps lab uses no Git. Build
-  Module 4 first: Module 3 needs something real to keep in sync. A trial showed a
+  Module 4 first: `make deploy` gives Module 3 something real to keep in sync. A trial showed a
   short loop can do it. It read the wanted version from Git and applied it, put back
   a container that was removed, and followed a `git revert`. The learner still takes
   Module 3 first, so it ships its own small app and doesn't depend on Module 4's.
-- **Module 4 frees the uFawkesDevX stack.** Only Module 3 would still need it, so
-  Module 1's clean-up note changes with slice 1.
+- **Module 1** starts the uFawkesDevX stack that both use. It stays as it is.
 - **Module 5** has a pipeline do the lint and tests the learner ran by hand here.
 - **The White Belt assessment's practical part** asks for Kubernetes, Kustomize and Argo CD, which
   White Belt doesn't teach. It needs its own change.
@@ -94,29 +136,37 @@ Only read, not run: uFawkesDevX `v1.2.0` source, uFawkesPipe, and the Mac steps.
 
 The page won't promise that these steps improve a team's numbers.
 
-## Slices, in order
+## The path
 
-1. **Deploy and change.** Steps 1 to 3, `deploy.sh`, the Compose file, `validate.sh`,
-   and a nightly job that runs the lab's own steps. Useful alone.
-2. **Break and recover.** Steps 4 and 5, and their checks.
-3. **Theory page, README and quiz.** Cut to what the lab does. Remove the pipeline,
-   workspace and automatic metrics it describes. No more than five minutes of reading
-   before the first command.
-4. **Module 3.** Its own plan, on the loop above.
-5. **White Belt assessment.** Its own plan, once 3 and 4 are settled.
+Each step is one pull request under 400 changed lines, except the release and the last one.
 
-Each slice is one pull request under 400 changed lines. The aim is 45 minutes for the
-lab. That is a guess until someone new has done it.
+| # | Where | What | Done when |
+| --- | --- | --- | --- |
+| 1 | uFawkesDevX | `make deploy`, settings files in the four templates, docs and tests | Its Live Acceptance deploys, breaks and recovers the Python template |
+| 2 | uFawkesDevX | A release with step 1 | The owner merges the release pull request |
+| 3 | Dojo | Modules 1, 3, 4, 5 and 6 move to that release | Live Acceptance is green on it |
+| 4 | Dojo | Lab: release, deploy, change | The nightly runs these steps |
+| 5 | Dojo | Lab: break and recover | The nightly runs these steps |
+| 6 | Dojo | Theory page, README and quiz cut to what the lab does | No more than five minutes of reading before the first command |
+| 7 | A person | Someone new does the lab | Success points 1 and 2 are answered |
+
+Step 3 comes before the lab because the next release changes what Module 4 says today. A
+pipeline run no longer turns `completed` by itself: a minute after the trigger, it still
+read `running`. The checks for Modules 1, 3 and 4 passed on that code all the same.
+
+After these: Module 3's rework, then the White Belt assessment, each with its own plan.
+
+The aim is 45 minutes for the lab. That is a guess until step 7.
 
 ## Verification Strategy
 
 | Criterion | Evidence | How |
 | --- | --- | --- |
-| Something was deployed | Production returns the commit it runs, and that commit is in the learner's repository | `validate.sh` |
+| Something was deployed | The production container is healthy, and its image is tagged with a commit in the learner's repository | `validate.sh` |
 | Staging and production ran the same image | Both report the same image ID after Step 2 | A checkpoint in the lab |
 | The check needs the learner's work | It fails before Step 1 and passes after Step 5 | Run it before and after |
 | The learner's releases make the metrics | Three successes and one failure give 0.70 per week and 25% | Ask `dora-api` on a clean stack |
-| The broken release fails only in production | `deploy.sh` succeeds for staging and exits 1 for production | Run Step 4 |
-| The template's own image works | It builds and answers `/health` | GitHub's CI in slice 1, before the text is final |
+| The broken release fails only in production | `make deploy` succeeds for staging and exits 1 for production | Run Step 4 |
+| The Score service gets no Docker access | `compose.yaml` gives it no socket | A unit test in step 1 |
 | The nightly tests the lab, not a stand-in | It runs the commands from `instructions.md` | Live Acceptance on the branch |
 | A beginner can finish it | One person new to the Dojo completes it, with time and questions noted | Before learners are invited |
