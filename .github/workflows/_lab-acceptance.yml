@@ -105,6 +105,16 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "Lab pins uFawkesObs $tag"
 
+      - name: Resolve the uFawkesAI tag the lab pins
+        id: ai-pin
+        if: inputs.needs_ai
+        env:
+          VALIDATE_PATH: ${{ inputs.validate_path }}
+        run: |
+          tag=$(scripts/check-lab-pins.sh --print "$(dirname "$VALIDATE_PATH")/instructions.md" uFawkesAI)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Lab pins uFawkesAI $tag"
+
       - name: Check out uFawkesObs at the lab's pinned tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -117,7 +127,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: paruff/uFawkesAI
-          ref: v2.0.0 # the tag the labs pin (AC-003); not the default branch
+          ref: ${{ steps.ai-pin.outputs.tag }}
           path: uFawkesAI
 
       - name: Configure the stack .env (the flow the labs document)
@@ -201,6 +211,18 @@ jobs:
           send "$(jq -nc --arg sha "$(printf '%040d' 2)" --arg at "$now" \
             '{schema_version: "1.0", event_type: "rework", repo: "your-name/dojo-lab",
               deployment_sha: $sha, rework_type: "hotfix", triggered_at: $at, user_visible: true}')"
+
+      # The student half of Module 2 Lab 02 (its Step 1). GITHUB_REPOSITORY is set
+      # on the command line because GitHub ignores it in `env:`.
+      - name: Emit the event Lab 02's Step 1 emits
+        if: inputs.needs_ai
+        working-directory: uFawkesAI
+        env:
+          DORA_INGESTION_URL: http://localhost:8088
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
+        run: |
+          GITHUB_REPOSITORY=your-name/dojo-lab \
+            bash scripts/emit-dora-event.sh deploy-marker --status success --environment production
 
       - name: Steady state (60s — telemetry export and metric computation)
         run: sleep 60

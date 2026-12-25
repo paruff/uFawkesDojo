@@ -1,17 +1,36 @@
 #!/usr/bin/env bash
 # validate.sh — White Belt Module 02 Lab 02 validation
-# Checks: prerequisites, uFawkesObs stack, uFawkesAI scripts, event emission,
-# Loki verification, Grafana dashboard update.
+# Checks: prerequisites, uFawkesObs stack, uFawkesAI scripts, that the event the
+# learner emitted in Step 1 reached both dora-api and Loki, Grafana dashboard.
+# It emits no deployment itself: that would count in the learner's DORA numbers
+# and pass a lab that wasn't done.
+# Env overrides: UFAWKESAI_ROOT, GRAFANA_ADMIN_USER, GRAFANA_ADMIN_PASSWORD, DOJO_LAB_REPO.
 # Exit: 0 on all pass, 1 on any fail.
 
 set -euo pipefail
 
-CALLER_DIR="$PWD" # the uFawkesObs stack dir the learner ran this from; $PWD changes below
+CALLER_DIR="$PWD"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-# Sibling checkout by default (the labs' layout); overridable so CI can point
-# at wherever it checked uFawkesAI out, like the other env-configurable vars
-# across these validate scripts.
-UFAWKESAI_ROOT="${UFAWKESAI_ROOT:-${ROOT}/../uFawkesAI}"
+LAB_REPO="${DOJO_LAB_REPO:-your-name/dojo-lab}" # what Step 1 exports as GITHUB_REPOSITORY
+
+# first_with <relative file> <dir>... -> the first dir that holds the file
+first_with() {
+  local file="$1" dir
+  shift
+  for dir in "$@"; do
+    if [ -f "${dir}/${file}" ]; then
+      echo "$dir"
+      return 0
+    fi
+  done
+  return 0
+}
+
+# The learner runs this from the uFawkesAI checkout, with uFawkesObs next to it.
+# uFawkesObs has its own emit-dora-event.sh, so look for the verify script. The
+# other places cover running it from uFawkesObs, or with a Dojo checkout alongside.
+UFAWKESAI_ROOT="${UFAWKESAI_ROOT:-$(first_with scripts/verify-dora-event-in-loki.sh "$CALLER_DIR" "$CALLER_DIR/../uFawkesAI" "$ROOT/../uFawkesAI")}"
+OBS_DIR="$(first_with .env "$CALLER_DIR/../uFawkesObs" "$CALLER_DIR" "$ROOT/../uFawkesObs")"
 
 # Colors
 RED='\033[0;31m'
@@ -80,7 +99,6 @@ log_info "Starting White Belt Module 02 Lab 02 validation..."
 check_cmd docker || true
 check_cmd curl || true
 check_cmd jq || true
-check_cmd python3 || true
 if command -v gh > /dev/null 2>&1; then
   check_cmd gh || true
 else
@@ -102,79 +120,58 @@ check_url "http://localhost:8088/health" "dora-api Health" || true
 check_url "http://localhost:3000/api/health" "Grafana Health" || true
 
 # ── uFawkesAI scripts ────────────────────────────────────────────────────
-if [ -f "${UFAWKESAI_ROOT}/scripts/emit-dora-event.sh" ]; then
-  log_ok "uFawkesAI scripts: emit-dora-event.sh present"
+VERIFY_SCRIPT="${UFAWKESAI_ROOT}/scripts/verify-dora-event-in-loki.sh"
+if [ -f "$VERIFY_SCRIPT" ]; then
+  log_ok "uFawkesAI scripts: found in ${UFAWKESAI_ROOT}"
 else
-  log_fail "uFawkesAI scripts: emit-dora-event.sh NOT found at ${UFAWKESAI_ROOT}/scripts/emit-dora-event.sh"
+  log_fail "uFawkesAI scripts: not found. Run this from inside your uFawkesAI checkout, or set UFAWKESAI_ROOT"
 fi
 
-if [ -f "${UFAWKESAI_ROOT}/scripts/verify-dora-event-in-loki.sh" ]; then
-  log_ok "uFawkesAI scripts: verify-dora-event-in-loki.sh present"
+# ── The learner's event reached dora-api ─────────────────────────────────
+# Lab 01 leaves one successful deployment in 30 days: 7/30 = 0.23 per week. The
+# Step 1 event makes it two: 0.47. Above 0.4 means dora-api counted it.
+frequency=$({ curl -fsS --max-time 5 http://localhost:8088/metrics || true; } \
+  | { grep -F "dora_deployment_frequency_per_week{team_id=\"${LAB_REPO}\"" || true; } | awk '{print $NF}')
+if awk -v f="${frequency:-0}" 'BEGIN { exit !(f > 0.4) }'; then
+  log_ok "DORA metrics: dora-api counted your deployment (${frequency} per week for ${LAB_REPO})"
 else
-  log_fail "uFawkesAI scripts: verify-dora-event-in-loki.sh NOT found at ${UFAWKESAI_ROOT}/scripts/verify-dora-event-in-loki.sh"
+  log_fail "DORA metrics: ${LAB_REPO} is at ${frequency:-no value} per week, expected about 0.47. Send Lab 01's events, then redo Step 1 with DORA_INGESTION_URL set, and wait 20 seconds"
 fi
 
-# ── Emit a deploy-marker event ───────────────────────────────────────────
-log_info "Emitting deploy-marker event via emit-dora-event.sh..."
-cd "${UFAWKESAI_ROOT}"
-# stderr is kept out of the captured JSON (the emitter's warnings would break
-# the jq parses below) but is never discarded silently: on failure it is
-# printed, so "the emit failed" and its reason are both visible.
-EVENT_ERR="${TMPDIR:-/tmp}/emit-dora-event.err"
-EVENT_JSON=$(OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 GITHUB_REPOSITORY=dojo-lab/test GITHUB_RUN_ID="${GITHUB_RUN_ID:-dojo-lab}" \
-  bash scripts/emit-dora-event.sh deploy-marker \
-  --status success \
-  --environment production 2> "$EVENT_ERR") || {
-  log_fail "emit-dora-event.sh failed to emit deploy-marker"
-  echo "--- emit-dora-event.sh stderr ---"
-  cat "$EVENT_ERR" 2> /dev/null || echo "(no stderr captured)"
-  echo "---"
-}
-
-if echo "$EVENT_JSON" | jq -e '.dora_event != null' > /dev/null; then
-  log_ok "emit-dora-event.sh: deploy-marker event emitted and has dora_event"
+# ── The learner's event reached Loki ─────────────────────────────────────
+# The Step 3 query, over the last 7 days.
+query="{service_name=\"${LAB_REPO##*/}\", exporter=\"OTLP\"} | json | line_format \"{{.body}}\" | json | event=\"deploy-marker\""
+loki_out=$(curl -fsSG --max-time 10 http://localhost:3100/loki/api/v1/query_range \
+  --data-urlencode "query=${query}" --data-urlencode "since=168h" 2>&1) || true
+if jq -e '.data.result | length > 0' <<< "$loki_out" > /dev/null 2>&1; then
+  log_ok "Loki: your deploy-marker event is in the logs"
 else
-  log_fail "emit-dora-event.sh: event missing dora_event field"
-  echo "$EVENT_JSON"
+  log_fail "Loki: no deploy-marker event from ${LAB_REPO##*/}. Redo Step 1 with OTEL_EXPORTER_OTLP_ENDPOINT set"
+  echo "$loki_out" | tail -n 5
 fi
 
-# Extract the commit_sha for later verification
-COMMIT_SHA=$(echo "$EVENT_JSON" | jq -r '.commit_sha // empty')
-if [ -n "$COMMIT_SHA" ] && [ "$COMMIT_SHA" != "null" ]; then
-  log_ok "emit-dora-event.sh: commit_sha present in event"
-else
-  log_fail "emit-dora-event.sh: commit_sha missing from event"
-fi
-
-# ── Verify event reached Loki ────────────────────────────────────────────
-log_info "Verifying event reached Loki via verify-dora-event-in-loki.sh..."
-# We run the verification script which emits its own marker and polls Loki
-# It's a good proxy for the overall Loki ingestion path.
-# Captured output is surfaced on failure — swallowing it would make
-# "the check couldn't run" look identical to "the event never arrived".
+# ── The path to Loki works now ───────────────────────────────────────────
+# The script sends its own marked job-finish event, which is not a deployment.
+# Its output is shown on failure, so "the check couldn't run" and "the event
+# never arrived" don't look the same.
 verify_rc=0
-verify_out=$(bash scripts/verify-dora-event-in-loki.sh 2>&1) || verify_rc=$?
+verify_out=$(GITHUB_REPOSITORY="$LAB_REPO" bash "$VERIFY_SCRIPT" 2>&1) || verify_rc=$?
 if [ "$verify_rc" -eq 0 ]; then
   log_ok "verify-dora-event-in-loki.sh: marker event found in Loki"
-elif [ "$verify_rc" -eq 2 ]; then
-  # Exit code 2 = Loki down, 1 = timeout, 0 = found. A check that cannot run is not a pass.
-  log_fail "verify-dora-event-in-loki.sh: Loki not reachable"
 else
-  log_fail "verify-dora-event-in-loki.sh: marker event NOT found in Loki (timeout)"
+  log_fail "verify-dora-event-in-loki.sh: exit ${verify_rc} (2 = Loki not reachable)"
   echo "$verify_out" | tail -n 20
 fi
 
 # ── Grafana dashboard check ──────────────────────────────────────────────
 log_info "Checking DORA Metrics dashboard via Grafana API..."
-# Anonymous access is disabled in uFawkesObs, so authenticate: env override
-# first (GRAFANA_ADMIN_USER/GRAFANA_ADMIN_PASSWORD), then a ./.env beside the
-# stack when run from inside the uFawkesObs checkout — the same resolution
-# Lab 01's validate uses. Provisioned DORA dashboards use the
+# Anonymous access is disabled in uFawkesObs, so authenticate: the environment
+# first, then the .env beside the stack. Provisioned DORA dashboards use the
 # ufawkesobs-dora-* uids (the bare dora-* uids never existed here).
 GRAFANA_USER="${GRAFANA_ADMIN_USER:-admin}"
 GRAFANA_PASS="${GRAFANA_ADMIN_PASSWORD:-}"
-if [ -z "$GRAFANA_PASS" ] && [ -f "${CALLER_DIR}/.env" ]; then
-  GRAFANA_PASS=$(grep -E '^GRAFANA_ADMIN_PASSWORD=' "${CALLER_DIR}/.env" | cut -d= -f2- || true)
+if [ -z "$GRAFANA_PASS" ] && [ -n "$OBS_DIR" ]; then
+  GRAFANA_PASS=$(grep -E '^GRAFANA_ADMIN_PASSWORD=' "${OBS_DIR}/.env" | cut -d= -f2- || true)
 fi
 GRAFANA_PASS="${GRAFANA_PASS:-admin}"
 if curl -fsS -u "${GRAFANA_USER}:${GRAFANA_PASS}" \
@@ -204,8 +201,8 @@ if [ ${fail} -eq 0 ]; then
   echo -e "${GRN}[✓] All tests passed! ✅${NC}"
   echo
   echo "🎉 Congratulations! You've completed White Belt Module 2 Lab 02."
-  echo "   You emitted a real delivery event via the canonical emitter,"
-  echo "   proved it reached Loki, and saw it in Grafana."
+  echo "   You emitted a delivery event the way a pipeline does,"
+  echo "   and found it in both the DORA metrics and the logs."
   echo "   Move on to Module 03: GitOps Principles."
   exit 0
 else

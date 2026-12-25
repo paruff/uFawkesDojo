@@ -293,5 +293,5 @@ beyond stopping containers.
 
 ---
 
-➡️ **Next**: Return to [Module 2 README](../README.md), then continue to
-Module 3: GitOps Principles.
+➡️ **Next**: [Lab 02: Emit a Delivery Event and See It in Grafana](../lab-02/instructions.md)
+uses this same stack and the events you just sent.

@@ -428,9 +428,14 @@ In this lab you will:
 - Send a failed deployment and watch Change Failure Rate respond
 - Answer retrieval-practice questions to check your own understanding
 
-**Time Estimate**: 20 minutes
+**Time Estimate**: 25 minutes
 **Difficulty**: Beginner
 **Validation**: `bash lab-01/validate.sh` (script-checked, not manually graded)
+
+➡️ **[Lab 02: Emit a Delivery Event and See It in Grafana](../../white-belt/module-02-dora-metrics/lab-02/instructions.md)**
+
+Do this one next, on the same stack: send an event with the script a pipeline
+uses, then find it in the DORA metrics and in the logs (20 minutes).
 
 ---
 

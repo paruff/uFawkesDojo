@@ -116,6 +116,20 @@ EOF
   echo "all expected services healthy"
 }
 
+# The student half of Module 2 Lab 02: its Step 1, run twice because nothing here
+# sends Lab 01's events, and its self-check expects two successful deployments.
+emit_lab_02_events() {
+  local ai_dir="${UFAWKESAI_ROOT:-$DOJO_ROOT/../uFawkesAI}" ci_url="https://example.com/ci" n
+  for n in 1 2; do
+    (cd "$ai_dir" && GITHUB_REPOSITORY=your-name/dojo-lab CI_PIPELINE_URL="$ci_url/$n" \
+      DORA_INGESTION_URL=http://localhost:8088 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+      bash scripts/emit-dora-event.sh deploy-marker --status success --environment production) || {
+      echo "verify-labs: could not emit Lab 02's event from $ai_dir (needs a uFawkesAI checkout at the tag the lab pins)" >&2
+      return 0 # the lab's own self-check then fails and says what is missing
+    }
+  done
+}
+
 run_group() { # name make_target expect_telemetry "run_from|lab_path"...
   local group_name="$1" make_target="$2" telemetry="$3" spec run_from path dir
   shift 3
@@ -124,6 +138,9 @@ run_group() { # name make_target expect_telemetry "run_from|lab_path"...
   (cd "$UF_OBS_DIR" && make "$make_target") \
     || die "stack boot failed (make ${make_target} in $UF_OBS_DIR)"
   wait_healthy "$telemetry" || die "stack never became healthy — not a pass for any lab"
+  if [[ "$*" == */module-02-dora-metrics/lab-02* ]]; then
+    emit_lab_02_events
+  fi
   echo "steady state (${STEADY_SECONDS}s — telemetry export and metric computation)"
   sleep "$STEADY_SECONDS"
   for spec in "$@"; do

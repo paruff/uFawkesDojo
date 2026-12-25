@@ -1,220 +1,224 @@
 # Lab 02: Emit a Delivery Event and See It in Grafana
 
 **Module**: White Belt — Module 2: DORA Metrics
-**Estimated Time**: 15 minutes
+**Estimated Time**: 20 minutes
 **Difficulty**: Beginner (no CI/CD pipeline experience required)
-**Prerequisites**: Lab 01 completed (uFawkesObs stack running, `dora-api` reachable on port 8088)
-**Runs against**: [uFawkesObs `v1.1.0-rc.1`](https://github.com/paruff/uFawkesObs/releases/tag/v1.1.0-rc.1) (the Lab 01 checkout, Docker Compose) + [uFawkesAI `v2.0.0`](https://github.com/paruff/uFawkesAI/releases/tag/v2.0.0) scripts
+**Prerequisites**: [Lab 01](../lab-01/instructions.md) completed. This lab uses the same uFawkesObs checkout and the two events you sent there.
+**Runs against**: [uFawkesObs `v1.0.0`](https://github.com/uFawkes/uFawkesObs/releases/tag/v1.0.0) (your Lab 01 checkout, Docker Compose) + [uFawkesAI `v2.3.1`](https://github.com/uFawkes/uFawkesAI/releases/tag/v2.3.1) scripts
 
 ---
 
 ## What this lab does
 
-This lab walks you through the **complete DORA event flow**:
-1. **Emit** a real deployment event using the canonical emitter
-2. **Verify** the event reaches Loki via the verification script
-3. **Visualize** the event in Grafana — the central focus of this lab
+In Lab 01 you wrote a deployment event by hand. A real pipeline uses a script.
+Here you run that script, `emit-dora-event.sh`, and follow its event to the two
+places it goes:
 
-This lab uses the **real emitter** (`scripts/emit-dora-event.sh`) — the same
-script uFawkesPipe runs in CI — and proves the event reaches Grafana via Loki.
+| The event goes to | Through | You see it in |
+| --- | --- | --- |
+| **`dora-api`**, which computes the DORA metrics | `POST /event` on port 8088, as in Lab 01 | The **DORA Metrics** dashboard |
+| **Loki**, which stores logs | The OpenTelemetry collector on port 4318 | **Explore** |
 
-> **No workarounds**: The GAP-01..03 gaps (missing `jsonschema`, broken repo
-> inference, no Loki proof) are fixed in `uFawkesAI/scripts/emit-dora-event.sh`
-> and `verify-dora-event-in-loki.sh`. This lab uses the **real emitter**.
+They are separate. An event that only reaches the logs never changes a DORA
+number.
 
 ---
 
 ## Prerequisites
 
-```bash
-# In a separate directory from your uFawkesDojo checkout:
-git clone --branch v2.0.0 https://github.com/paruff/uFawkesAI.git
-cd uFawkesAI
+Run this lab in one terminal: the settings in Step 1 last until you close it.
 
-# Start uFawkesObs (if not still running from Lab 01)
-cd ../uFawkesObs
+```bash
+# From inside your uFawkesObs checkout (Lab 01).
+# Starts the stack if you stopped it. Your Lab 01 events are kept.
 make up-dora
 make status
+
+# Get the scripts, in a folder next to uFawkesObs
+cd ..
+git clone -c advice.detachedHead=false --depth 1 --branch v2.3.1 \
+  https://github.com/uFawkes/uFawkesAI.git
+cd uFawkesAI
 ```
 
-**Tools required**: `docker`, `docker compose` (v2+), `bash`, `jq`, `curl`,
-`python3`, `gh` (optional, for PR metadata). All included in a standard
-Docker Desktop install plus `gh` from GitHub CLI.
+Every line of `make status` should show ✅. If one shows ❌, wait half a minute
+and run it again in uFawkesObs.
+
+**Tools required**: everything from Lab 01, plus `jq` (`brew install jq` or
+`sudo apt install jq`). `gh`, the GitHub CLI, is optional.
 
 ---
 
-## Step 1 — Emit a real delivery event (5 minutes)
+## Step 1 — Predict, then emit (5 minutes)
 
-Every panel you looked at in Lab 01 is driven by events sent to
-`dora-api` / Loki. The canonical way to emit one is
-`scripts/emit-dora-event.sh deploy-marker` — it builds a full DORA
-deployment event with PR metadata, agent tokens, and schema validation.
+After Lab 01 you have one successful and one failed deployment. The dashboard
+shows a Deployment Frequency of about **0.23** per week and a Change Failure
+Rate of **50%**.
+
+You are about to send one more **successful** deployment. Write down what you
+think both numbers will become.
+
+Then tell the script what a pipeline would tell it, and emit the event:
 
 ```bash
 # From inside your uFawkesAI checkout:
-OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
-  bash scripts/emit-dora-event.sh deploy-marker \
-    --status success \
-    --environment production \
-    --deployment-intent planned \
-    --repo your-name/dojo-lab
+export GITHUB_REPOSITORY=your-name/dojo-lab               # keep this value: it matches Lab 01
+export CI_PIPELINE_URL=https://example.com/ci/3           # the pipeline run that deployed it
+export DORA_INGESTION_URL=http://localhost:8088           # dora-api: the DORA metrics
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318  # the collector: the logs
+
+bash scripts/emit-dora-event.sh deploy-marker --status success --environment production
 ```
 
-Expected output: one JSON line on stdout (the event), and the same line
-sent via OTLP to the collector at `localhost:4318`.
+**Expected output**: one line of JSON. The part that `dora-api` receives is
+`dora_event`:
 
-**What just happened**:
-- The emitter built a `deploy-marker` event with your repo, a generated
-  commit SHA, environment `production`, intent `planned`.
-- It resolved the repo from `git remote get-url origin` (no `--repo`
-  needed because you're in a git clone).
-- It validated the payload against
-  `dora/events/deployment-event.schema.json` (stdlib draft-07, no pip).
-- It printed the event to stdout **and** posted it via OTLP to the
-  collector at `localhost:4318`, which routes logs to Loki.
+```json
+{"schema_version":"1.0","event_type":"deployment","repo":"your-name/dojo-lab","service":"dojo-lab","environment":"production","commit_sha":"2cf67b4afc9bfa934fd69f9da138a1449deb7d82","deployed_at":"2026-12-25T07:51:59Z","status":"success","pipeline_url":"https://example.com/ci/3","ai_assisted":false}
+```
+
+If you have `gh` installed, you also see warnings about looking up a pull
+request. That is expected: `your-name/dojo-lab` isn't a real repository.
+
+> **What just happened**: the script took the repository and pipeline from the
+> settings you exported, and the commit from the checkout you are in. It sent the
+> same event to `dora-api` and to the collector. Run it **once**: each run counts
+> as another deployment.
 
 ---
 
-## Step 2 — Verify the event reached Loki (3 minutes)
+## Step 2 — Watch the DORA numbers move (5 minutes)
 
-The `verify-dora-event-in-loki.sh` script emits a marker event and polls
-Loki until it appears.
+`dora-api` recomputes every 15 seconds. Wait 20 seconds, then ask it:
+
+```bash
+sleep 20
+curl -s http://localhost:8088/metrics | grep -E '^dora_(deployment_frequency_per_week|cfr_pct)'
+```
+
+**Expected output**:
+
+```
+dora_deployment_frequency_per_week{team_id="your-name/dojo-lab",tier="medium"} 0.4666666666666667
+dora_cfr_pct{team_id="your-name/dojo-lab",tier="low"} 0.3333333333333333
+```
+
+Now see the same numbers in Grafana. Open **<http://localhost:3000>** and log in
+as `admin` with the password in your uFawkesObs `.env`. Go to **Dashboards →
+uFawkesObs — DORA Metrics** and refresh. The panels take up to two minutes to
+catch up.
+
+| Panel | Before | After | Why |
+| --- | --- | --- | --- |
+| **Deployment Frequency** | 0.23 | 0.47 | Two successful deployments in 30 days, per week |
+| **Change Failure Rate** | 50% | 33.3% | One failure out of three deployments |
+| **Lead Time for Changes** | 0 | 0 | Needs the time of the first commit, which the script reads from a real pull request |
+
+✅ **Checkpoint**: Deployment Frequency reads about **0.47**. Compare it with
+your prediction. If you were off, was it the weekly rate, or which deployments
+count?
+
+---
+
+## Step 3 — Find the same event in the logs (5 minutes)
+
+When a number on a dashboard looks wrong, the logs show what was really sent.
+
+1. In Grafana, open **Explore** and choose the **Loki** data source.
+2. Switch the query editor to **Code** and run:
+
+   ```logql
+   {service_name="dojo-lab", exporter="OTLP"} | json | line_format "{{.body}}" | json | event="deploy-marker"
+   ```
+
+3. Open the log line. You should see the event from Step 1, with the same
+   `commit_sha`.
+
+The query reads from left to right: pick the log stream of your service, unwrap
+the collector's envelope to get the event itself, then keep only deployments.
+
+uFawkesAI has a script that checks this path without a browser. It sends a
+marked `job-finish` event, which is not a deployment and changes no DORA number,
+and waits for it to arrive:
 
 ```bash
 # From inside your uFawkesAI checkout:
 bash scripts/verify-dora-event-in-loki.sh
 ```
 
-Expected output:
+**Expected output** (your marker differs):
 
 ```
-LogQL: {service_name="uFawkesAI", exporter="OTLP"} | json | line_format "{{.body}}" | json | event="job-finish" | step="verify-20261004T120000Z-12345"
+LogQL: {service_name="dojo-lab", exporter="OTLP"} | json | line_format "{{.body}}" | json | event="job-finish" | step="verify-20261225T075159Z-22822"
 ✅ Event found in Loki:
-{"@timestamp":"2026-10-04T12:00:00Z","level":"info","logger":"dora","event":"job-finish","step":"verify-20261004T120000Z-12345",...}
+{"@timestamp":"2026-12-25T07:51:59Z","level":"info","logger":"dora",...}
 ```
 
-**What just happened**:
-- The script emitted a unique `job-finish` event with a per-run `step`
-  marker over OTLP.
-- It polled Loki's `query_range` API with the documented LogQL until the
-  marker appeared (or timed out after 30s).
-- Exit 0 = event found; Exit 1 = timeout; Exit 2 = Loki unreachable
-  (SKIP).
-
-> **Note**: This is the exact verification used by uFawkesAI's AC-AI-06
-> and the `dora-events-portability` spec (REQ-003 / AC-04).
+✅ **Checkpoint**: you have seen one event in two places: as a number on the
+dashboard and as a line in the logs.
 
 ---
 
-## 🎯 Step 2 — See It in Grafana (10 minutes) — **THE CENTERPIECE**
-
-This is the **main event** of the lab — watching your event flow through the
-entire pipeline and land in Grafana.
-
-```bash
-# Open Grafana
-open http://localhost:3000
-# Login: admin / the password you set in uFawkesObs/.env
-```
-
-### 2.1 Dashboards → DORA Metrics (watch live)
-
-1. Navigate to **Dashboards → DORA Metrics**
-2. Refresh after 20–30 seconds
-3. Watch these panels update with your event:
-
-| Panel | What to watch |
-|-------|---------------|
-| **Deployment Frequency** | Count goes up by 1 |
-| **Rework Rate** | Shows your event's `ai_assisted` flag |
-| **Lead Time for Changes** | Appears from PR metadata |
-
-### 2.2 Dashboards → DORA Overview
-
-1. Navigate to **Dashboards → DORA Overview**
-2. Refresh — the worked-example data now includes **your real event**
-
-### 2.3 Explore → Loki (deep dive)
-
-1. Click **Explore** → select **Loki** data source
-2. Run this LogQL query:
-   ```logql
-   {service_name="uFawkesAI", exporter="OTLP"} | json | event="deployment"
-   ```
-3. You'll see your `deploy-marker` event with the **full DORA payload**:
-   `schema_version`, `event_type`, `repo`, `service`, `environment`,
-   `commit_sha`, `deployed_at`, `status`, `deployment_intent`,
-   `pipeline_url`, `ai_assisted`, `first_commit_at`, `pr_merged_at`.
-
-> ✅ **Checkpoint**: Your event is visible in Grafana — the full DORA
-> pipeline is working end-to-end!
-
----
-
-## Step 4 — Retrieval check (2 minutes)
+## Step 4 — Retrieval check (3 minutes)
 
 Answer these without looking back. Write your answers down.
 
-1. What OTLP endpoint did the emitter POST to, and what component in
-   uFawkesObs received it?
-2. The `verify-dora-event-in-loki.sh` script uses `job-finish` as the
-   event type, not `deploy-marker`. Why?
-3. In Grafana Explore, which Loki label did you filter on to find only
-   your events?
-4. If the Loki query returned no results, what are the three most likely
-   causes?
+1. Which two places did the script send your event to, and what does each one do
+   with it?
+2. A teammate's deployment shows up in the logs, but Deployment Frequency didn't
+   move. What would you check first?
+3. You sent one more successful deployment. Why did Change Failure Rate go down
+   when nothing was fixed?
+4. Why is Lead Time still empty, and what would the event need?
 
-(Suggested answers: 1 = `localhost:4318` → OTel Collector → Loki; 2 = the
-verification script was written for `job-finish` events (GAP-03), but the
-same LogQL works with `event="deployment"`; 3 = `service_name="uFawkesAI"`
-or `exporter="OTLP"`; 4 = collector not running, Loki not scraping, OTLP
-endpoint wrong.)
+(Suggested answers: 1 = `dora-api`, which computes the metrics, and Loki, through
+the collector, which stores the log line; 2 = whether the event was also sent to
+`dora-api`, so whether `DORA_INGESTION_URL` was set and the script printed a
+warning; 3 = it is a ratio: still one failure, now out of three deployments;
+4 = `first_commit_at`, the time of the first commit, which comes from the pull
+request. Missed question 1 or 2? Look at the table under "What this lab does".
+Missed 3 or 4? Look at the "Why" column in Step 2.)
 
 ---
 
 ## Step 5 — Run the validation script
 
 ```bash
-# From inside your uFawkesAI checkout:
+# From inside your uFawkesAI checkout, in the same terminal:
 bash /path/to/uFawkesDojo/white-belt/module-02-dora-metrics/lab-02/validate.sh
 ```
 
-Expected output (all checks pass):
+It finds your Grafana password in the uFawkesObs folder next to this one.
+
+**Expected output** (all checks pass):
 
 ```
 [INFO] Starting White Belt Module 02 Lab 02 validation...
 [✓] Prerequisite: docker is installed
 [✓] Prerequisite: curl is installed
 [✓] Prerequisite: jq is installed
-[✓] Prerequisite: python3 is installed
 [✓] Prerequisite: gh is installed
 [✓] Stack: ufawkesdora-ingestion container is running
 [✓] dora-api DORA metrics (in-process compute): reachable
 [✓] Stack: grafana container is running
 [✓] dora-api Health: reachable
 [✓] Grafana Health: reachable
-[✓] uFawkesAI scripts: emit-dora-event.sh present
-[✓] uFawkesAI scripts: verify-dora-event-in-loki.sh present
-[INFO] Emitting deploy-marker event via emit-dora-event.sh...
-[✓] emit-dora-event.sh: deploy-marker event emitted and has dora_event
-[✓] emit-dora-event.sh: commit_sha present in event
-[INFO] Verifying event reached Loki via verify-dora-event-in-loki.sh...
+[✓] uFawkesAI scripts: found in /path/to/uFawkesAI
+[✓] DORA metrics: dora-api counted your deployment (0.4666666666666667 per week for your-name/dojo-lab)
+[✓] Loki: your deploy-marker event is in the logs
 [✓] verify-dora-event-in-loki.sh: marker event found in Loki
 [INFO] Checking DORA Metrics dashboard via Grafana API...
 [✓] Grafana Dashboard: DORA Metrics Dashboard reachable via Grafana API
 
 ==========================================
-Total Tests: 16
-Passed: 16
+Total Tests: 14
+Passed: 14
 Failed: 0
-
+==========================================
 [✓] All tests passed! ✅
-
-🎉 Congratulations! You've completed White Belt Module 2 Lab 02.
-   You emitted a real delivery event via the canonical emitter,
-   proved it reached Loki, and saw it in Grafana.
-   Move on to Module 03: GitOps Principles.
 ```
+
+Without `gh` there are 13 tests, and the `gh` line reads `[⊘]`. That is fine.
 
 ---
 
@@ -225,30 +229,22 @@ Failed: 0
 docker compose --profile core --profile dora down
 ```
 
-`make down` does not stop this stack at this version: it runs `docker compose down` without the profiles `make up-dora` started ([uFawkesObs#617](https://github.com/paruff/uFawkesObs/issues/617)).
+This stops the containers and keeps your events. Nothing else needs removing.
 
 ---
 
 ## Troubleshooting
 
 | Problem | Cause | Fix |
-|---------|-------|-----|
-| `emit-dora-event.sh` fails with `jq: not found` | `jq` not installed | `apt-get install jq` / `brew install jq` |
-| `verify-dora-event-in-loki.sh` exits 2 (SKIP) | Loki not reachable | `cd ../uFawkesObs && make up-dora && make status` |
-| `verify-dora-event-in-loki.sh` exits 1 (timeout) | Collector not routing to Loki, or Loki not scraping | Check `docker compose logs otel-collector` and `docker compose logs loki` |
-| Dashboard doesn't update | `dora-api` hasn't recomputed yet (it computes in-process, on an interval) | `docker compose restart dora-api`, wait ~20s, refresh |
-| `gh` PR lookup fails | `gh` not authenticated or no PR for commit | `gh auth login` or supply `--repo` explicitly |
-
----
-
-## What you learned
-
-- The **canonical emitter** is `scripts/emit-dora-event.sh deploy-marker`
-  — no `curl` hand-crafting needed.
-- **Repo inference** works automatically from `git remote` (GAP-02 fixed).
-- **Schema validation** uses stdlib draft-07, no `pip install` (GAP-01 fixed).
-- **Loki verification** is a first-class script (GAP-03 fixed / REQ-003).
-- **Grafana Explore + LogQL** is how you debug the full path.
+| --- | --- | --- |
+| `deploy-marker needs a commit SHA … and a pipeline URL` | `CI_PIPELINE_URL` isn't set, or you opened a new terminal | Run the whole Step 1 block again |
+| `POST to http://localhost:8088/event failed` | The stack isn't up | `make up-dora`, then `make status`, in uFawkesObs |
+| The logs show the event, but the numbers didn't change | `DORA_INGESTION_URL` wasn't set, so the event only went to the logs | Run the whole Step 1 block again |
+| Deployment Frequency reads 0.7 or more | You ran the emit command more than once, and each run is a deployment | Nothing is broken: every extra success adds about 0.23 |
+| Deployment Frequency reads 0.23 | Lab 01's events aren't in this stack, so this is your first deployment | Do Lab 01, Steps 2 and 3, in this uFawkesObs checkout |
+| The dashboard still shows the old numbers | The panels refresh every 60 seconds | Check `curl` in Step 2 first, then wait up to two minutes |
+| `verify-dora-event-in-loki.sh` prints `SKIP` | Loki isn't reachable | `make up-dora`, then `make status`, in uFawkesObs |
+| `destination path 'uFawkesAI' already exists` | You cloned an older version before | Rename the old folder, then clone again |
 
 ---
 
