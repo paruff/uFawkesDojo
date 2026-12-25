@@ -24,13 +24,9 @@ By the end of this module, you will be able to:
 
 **The Milestone**: This is the moment you've been building toward—your first end-to-end deployment on the uFawkesDevX platform.
 
-**Real-World Impact**: According to DORA research, organizations that master deployment automation:
+**What the research shows**: In [DORA's 2023 report](https://dora.dev/research/2023/dora-report/2023-dora-accelerate-state-of-devops-report.pdf) (page 12), the elite group deployed on demand, took less than a day from commit to production, and had a 5% change failure rate. The low group had a 64% change failure rate. These come from survey answers. They show how far apart teams are, not what one tool will do for you.
 
-- Deploy **973 times more frequently** than low performers
-- Have **6,570 times faster** lead time for changes
-- Have **3 times lower** change failure rate
-
-**Your Journey**: In the next hour, you'll experience what elite performers do dozens of times per day—safely deploying code with full observability, all running in Docker Compose on your laptop.
+**Your Journey**: In the next hour, you'll practice the steps behind a frequent, safe deployment with full observability, all running in Docker Compose on your laptop.
 
 ### Success Criteria
 
