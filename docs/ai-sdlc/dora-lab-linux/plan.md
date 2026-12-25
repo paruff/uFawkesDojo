@@ -15,6 +15,11 @@ the gap.
 
 1. Module 2 Lab 01 `instructions.md`: add `make init`, the three `chown`
    commands for Linux, and a troubleshooting row for the error.
+2. `.github/workflows/metrics-lab-live.yml`: run that `instructions.md` as
+   written on a clean Linux runner, nightly and when the lab changes. It does no
+   setup of its own, so a missing or broken step turns it red.
+3. `scripts/run-lab-instructions.sh`: `AFTER_BLOCK_<n>` runs what the prose asks
+   for between two blocks, such as editing `.env` or waiting.
 
 ## Verification Strategy
 
@@ -22,4 +27,5 @@ the gap.
 | ------------------------------------------ | ----------------------------------------------- | -------------------------------------------------------------- |
 | The commands exist at the pinned tag       | `check-lab-commands.sh` and `check-lab-pins.sh` pass | Run both scripts                                          |
 | The lab matches the release it pins        | Same `chown` commands as the `v1.0.0` README    | Compare in review                                              |
-| A learner on Linux can start the stack     | `make status` shows every service healthy       | Follow the lab on Linux from a fresh checkout (not done yet)   |
+| A learner on Linux can start the stack     | Metrics Lab (Live) is green                     | `metrics-lab-live.yml`, on the branch and then nightly         |
+| The check catches a missing Linux step     | It goes red with the `chown` commands removed   | One run on a temporary branch                                  |

@@ -10,6 +10,9 @@
 # after `cd "$DOJO_DIR"` (default: this repo's root), because that is where
 # the instructions tell the student to be.
 #
+# Set AFTER_BLOCK_<n> to shell code that runs right after block <n>, for what
+# the prose asks of a student between two blocks: edit a file, wait, look.
+#
 # Usage: run-lab-instructions.sh path/to/instructions.md
 # Exit: the exit status of the first failing command (set -e), else 0.
 
@@ -36,7 +39,12 @@ awk -v q="'" '
     from_dojo = 0
     next
   }
-  /^```[[:space:]]*$/ && inblock { inblock = 0; print "{ set +x; } 2>/dev/null"; next }
+  /^```[[:space:]]*$/ && inblock {
+    inblock = 0
+    print "{ set +x; } 2>/dev/null"
+    if (("AFTER_BLOCK_" n) in ENVIRON) print ENVIRON["AFTER_BLOCK_" n]
+    next
+  }
   inblock { print; next }
   /From your uFawkesDojo checkout/ { from_dojo = 1 }
 ' "${file}" > "${script}"
