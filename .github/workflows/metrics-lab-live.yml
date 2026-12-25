@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: Apache-2.0
+# Metrics Lab (Live) — runs White Belt Module 2 Lab 01 as written, on a clean
+# Linux runner: every ```bash block of its instructions.md, in order, through
+# scripts/run-lab-instructions.sh. ufawkes.dev's main button opens this lab.
+#
+# live-acceptance.yml also covers this lab, but it does its own setup: it
+# creates the data directories and opens their permissions, so it can't tell
+# whether the lab's Linux steps work. This does no setup the lab doesn't ask for.
+#
+# The AFTER_BLOCK_<n> values below are what the prose asks of a student between
+# two blocks. Block numbers follow the order in instructions.md, so update them
+# if a block is added or removed.
+name: Metrics Lab (Live)
+
+on:
+  push:
+    paths:
+      - white-belt/module-02-dora-metrics/lab-01/**
+      - scripts/run-lab-instructions.sh
+      - .github/workflows/metrics-lab-live.yml
+  schedule:
+    # 04:00 UTC daily, after live-acceptance.yml (02:00) and start-here-live.yml (03:00).
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: metrics-lab-live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  metrics-lab:
+    name: White Belt M02 Lab 01 — run as written on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: job-start
+        run: |
+          echo "job-start:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "sha:${{ github.sha }}"
+          echo "workflow:${{ github.workflow }}"
+          echo "job:${{ github.job }}"
+
+      - name: Check out uFawkesDojo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Step 5 names the student's checkout as /path/to/uFawkesDojo.
+      - name: Make the lab's example path real
+        run: |
+          sudo mkdir -p /path/to
+          sudo ln -s "$GITHUB_WORKSPACE" /path/to/uFawkesDojo
+          mkdir -p "$HOME/dojo-labs"
+
+      - name: Run the lab's instructions as written
+        env:
+          # "Edit .env and replace GRAFANA_ADMIN_PASSWORD's REPLACE_ME". The
+          # stack is thrown away when the job ends, so this is not a secret.
+          AFTER_BLOCK_1: |
+            sed -i 's/^GRAFANA_ADMIN_PASSWORD=.*/GRAFANA_ADMIN_PASSWORD=ci-metrics-lab-not-a-real-secret/' .env  # pragma: allowlist secret
+          # "Wait for services to report healthy: make status"
+          AFTER_BLOCK_3: |
+            for _ in $(seq 1 60); do
+              status="$(make status 2>&1)"
+              grep -q '❌' <<< "$status" || break
+              sleep 3
+            done
+            if grep -q '❌' <<< "$status"; then
+              echo "services never became healthy:" >&2
+              echo "$status" >&2
+              exit 1
+            fi
+          # The compute loop runs every 15 seconds.
+          AFTER_BLOCK_5: sleep 20
+          AFTER_BLOCK_7: sleep 20
+        run: |
+          set -o pipefail
+          cd "$HOME/dojo-labs"
+          bash "$GITHUB_WORKSPACE/scripts/run-lab-instructions.sh" \
+            "$GITHUB_WORKSPACE/white-belt/module-02-dora-metrics/lab-01/instructions.md" \
+            2>&1 | tee "$GITHUB_WORKSPACE/metrics-lab-transcript.txt"
+
+      # The runner only fails on a failing command, so compare the numbers the
+      # lab tells the student to expect.
+      - name: Check the numbers the lab promises
+        run: |
+          grep -E '^dora_deployment_frequency_per_week\{.*\} 0\.2333' metrics-lab-transcript.txt
+          grep -E '^dora_cfr_pct\{.*\} 0\.5$' metrics-lab-transcript.txt
+          grep -E '^Passed +: 8$' metrics-lab-transcript.txt
+
+      - name: Collect stack logs
+        if: failure()
+        run: |
+          cd "$HOME/dojo-labs/uFawkesObs" || { echo "the lab never cloned uFawkesObs"; exit 0; }
+          ls -ln data || true
+          docker compose --profile '*' ps -a || true
+          docker compose --profile '*' logs --no-color --tail 60 || true
+
+      - name: Upload the transcript
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: metrics-lab-transcript
+          path: metrics-lab-transcript.txt
+          if-no-files-found: warn
+
+      - name: job-finish
+        if: always()
+        run: echo "job-finish:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
