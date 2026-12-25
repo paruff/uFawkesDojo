@@ -47,6 +47,18 @@ commit() {
   git -c user.name=trial -c user.email=trial@example.com commit -qm "$1"
 }
 
+echo "== uFawkesObs v1.0.0 next to uFawkesDevX"
+(
+  cd "${UFDEVX_DIR:-$HOME/dojo-labs/uFawkesDevX}/.." && git clone -q --depth 1 --branch v1.0.0 https://github.com/uFawkes/uFawkesObs.git && cd uFawkesObs &&
+    cp .env.example .env && sed -i 's/^GRAFANA_ADMIN_PASSWORD=.*/GRAFANA_ADMIN_PASSWORD=trial-only-not-secret/' .env && make init && chmod -R a+rwx data && make up-dora
+) > "$WORK/obs.log" 2>&1 || {
+  echo "OBS FAILED"
+  tail -5 "$WORK/obs.log"
+}
+sleep 30
+curl -s -o /dev/null -w 'OBS dora-api %{http_code}\n' http://localhost:8088/health
+docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | sed 's/^/MEM /'
+
 cd "$APP" || exit 1
 mkdir -p deploy
 echo HOST_PORT=8091 > deploy/staging.env
