@@ -190,8 +190,8 @@ This repo adds:
   run in the nightly and in any lab PR
 - **Priority:** Required. `scripts/check-lab-pins.sh` runs it in the nightly.
   On 2026-11-13 Brown Belt 13–16 pin `uFawkesObs v1.0.1`, which exists.
-  Yellow Belt 5–8 pin `uFawkesPipe v2.0.0`, which doesn't; the script warns
-  for a lab marked "not yet run for real" and doesn't fail.
+  On 2026-12-25 Yellow Belt 5–8 pin `uFawkesPipe v2.0.1`, which exists too. The
+  script warns for a lab marked "not yet run for real" and doesn't fail.
 
 ### AC-007: The nightly checks out the tag the lab pins
 
