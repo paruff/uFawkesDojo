@@ -22,16 +22,15 @@ By the end of this module, you will be able to:
 
 ### Why It Matters
 
-**The Research**: The DORA (DevOps Research and Assessment) team spent 9 years studying 32,000+ organizations to answer one question:
+**The Research**: The DORA (DevOps Research and Assessment) program surveys people who build and run software. By its [2023 report](https://dora.dev/research/2023/dora-report/2023-dora-accelerate-state-of-devops-report.pdf) it had heard from more than 36,000 professionals. It asks one question:
 
 > _"What separates high-performing software teams from everyone else?"_
 
-**The Discovery**: A small set of delivery metrics predicts organizational performance better than activity measures. Organizations that excel at these metrics are:
+**The Discovery**: Delivery performance goes with organizational performance. In [DORA's 2019 report](https://dora.dev/research/2019/dora-report/2019-dora-accelerate-state-of-devops-report.pdf), elite performers were **twice as likely to meet or exceed their organizational performance goals**. That measure covers profitability, productivity, market share and customer satisfaction, among others.
 
-- **2x more likely** to exceed profitability goals
-- **2x more likely** to exceed productivity goals
-- **2x more likely** to exceed customer satisfaction goals
-- **50% more likely** to have higher market share
+> **How strong is this evidence?** It comes from surveys: people rate their own teams and
+> organizations. It shows what goes together across many teams. It doesn't prove that
+> raising one metric will raise your profit.
 
 > **Current model**: DORA uses five software delivery performance metrics.
 > **Deployment Rework Rate** joined the model to measure unplanned deployments
@@ -41,7 +40,7 @@ By the end of this module, you will be able to:
 > See [DORA's metrics guide](https://dora.dev/guides/dora-metrics/) for the
 > current definitions.
 
-**Your Opportunity**: These aren't vanity metrics—they're **predictive indicators** of success. Understanding and improving them is literally your competitive advantage.
+**Your Opportunity**: Use these metrics to see whether your own changes help, by comparing the same application with itself over time.
 
 ### Success Criteria
 
@@ -76,12 +75,12 @@ DORA identifies five metrics that matter most for software delivery performance:
 - Faster time to market (features reach customers quickly)
 - Better team morale (see your work in production)
 
-**Performance Levels**:
+**Performance Levels** (2023 report):
 
 - **Elite**: Multiple deployments per day (on-demand)
 - **High**: Between once per day and once per week
 - **Medium**: Between once per week and once per month
-- **Low**: Between once per month and once every six months
+- **Low**: Between once per week and once per month (the same band as Medium that year)
 
 **Example**:
 
@@ -103,12 +102,12 @@ DORA identifies five metrics that matter most for software delivery performance:
 - Reduced work-in-progress inventory
 - Higher developer satisfaction
 
-**Performance Levels**:
+**Performance Levels** (2023 report):
 
-- **Elite**: Less than one hour
+- **Elite**: Less than one day
 - **High**: Between one day and one week
-- **Medium**: Between one month and six months
-- **Low**: More than six months
+- **Medium**: Between one week and one month
+- **Low**: Between one week and one month (the same band as Medium that year)
 
 **Example**:
 
@@ -134,12 +133,12 @@ DORA identifies five metrics that matter most for software delivery performance:
 - Better SLAs and reliability
 - Confidence to move fast (you can recover quickly)
 
-**Performance Levels**:
+**Performance Levels** (2023 report):
 
 - **Elite**: Less than one hour
 - **High**: Less than one day
 - **Medium**: Between one day and one week
-- **Low**: More than one week
+- **Low**: Between one month and six months
 
 **Example**:
 
@@ -161,14 +160,14 @@ DORA identifies five metrics that matter most for software delivery performance:
 - Better customer experience
 - More time for feature development (less firefighting)
 
-**Performance Levels**:
+**Performance Levels** (2023 report):
 
-- **Elite**: 0-15%
-- **High**: 16-30%
-- **Medium**: 16-30%
-- **Low**: 16-30%
+- **Elite**: 5%
+- **High**: 10%
+- **Medium**: 15%
+- **Low**: 64%
 
-**Note**: 2023 research collapsed High/Medium/Low into same range. Elite performers stand out with <15%.
+**Note**: You will still see "elite: 0-15%, everyone else: 16-30%". Those bands are from DORA's 2021 report.
 
 **Example**:
 
@@ -177,7 +176,7 @@ DORA identifies five metrics that matter most for software delivery performance:
 
 **How It Is Tracked**: uFawkesObs counts the changes whose deployment failed or was rolled back, over all changes deployed. The Fawkes platform does the same with Argo CD syncs, and shows a second rate from incidents that began soon after a sync.
 
-**Important**: Some failure is expected and healthy! 0% might mean you're too risk-averse.
+**Important**: Even the elite group in 2023 had failures. If your rate reads 0% for months, check that failures are being reported.
 
 ---
 
@@ -203,19 +202,22 @@ deployments, over all deployments. The Fawkes platform shows a stand-in, extra s
 
 ### The Performance Spectrum
 
-The bands below come from older DORA reports, which grouped teams as elite, high,
-medium and low. They are here so you recognize them, not as targets: DORA's 2025
-report says the goal is continuous learning and improvement.
+The bands below are from [DORA's 2023 report](https://dora.dev/research/2023/dora-report/2023-dora-accelerate-state-of-devops-report.pdf)
+(page 12), which grouped teams as elite, high, medium and low. They are here so you
+recognize them, not as targets. The bands are recalculated from each year's answers, so
+they move. [DORA's 2025 report](https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf)
+replaced them with seven team archetypes and says the goal is continuous learning and
+improvement. The lab's dashboard has its own cut-offs, so its tier labels can differ.
 Track Deployment Rework Rate alongside them and aim for a downward trend.
 
-| Performance | Deployment Freq          | Lead Time          | Recovery time  | Change Fail Rate |
-| ----------- | ------------------------ | ------------------ | -------------- | ---------------- |
-| **Elite**   | On-demand (multiple/day) | < 1 hour           | < 1 hour       | 0-15%            |
-| **High**    | 1/day - 1/week           | 1 day - 1 week     | < 1 day        | 16-30%           |
-| **Medium**  | 1/week - 1/month         | 1 week - 1 month   | 1 day - 1 week | 16-30%           |
-| **Low**     | 1/month - 6/months       | 1 month - 6 months | > 1 week       | 16-30%           |
+| Performance (2023) | Deployment frequency | Lead time | Recovery time | Change failure rate | Share of respondents |
+| ------------------ | -------------------- | --------- | ------------- | ------------------- | -------------------- |
+| **Elite** | On demand | < 1 day | < 1 hour | 5% | 18% |
+| **High** | 1/day - 1/week | 1 day - 1 week | < 1 day | 10% | 31% |
+| **Medium** | 1/week - 1/month | 1 week - 1 month | 1 day - 1 week | 15% | 33% |
+| **Low** | 1/week - 1/month | 1 week - 1 month | 1 month - 6 months | 64% | 17% |
 
-**Key Insight**: Elite performers are **417x faster** at deploying and **6,570x faster** at going from commit to production than low performers!
+**Key Insight**: The gap between the groups is large, and its size depends on the year. In [DORA's 2021 report](https://dora.dev/research/2021/dora-report/2021-dora-accelerate-state-of-devops-report.pdf) (page 12), elite teams deployed 973 times more often than low performers, with a 6,570 times faster lead time and a change failure rate three times better. When you quote a figure like these, name the report year.
 
 ---
 
@@ -236,14 +238,12 @@ Track Deployment Rework Rate alongside them and aim for a downward trend.
 
 You can't optimize for speed alone (you'll break everything) or stability alone (you'll move too slowly). High-performing teams improve throughput and stability together.
 
-#### They're Predictive, Not Descriptive
+#### They Go With Business Results
 
-These metrics don't just describe performance—they **predict business outcomes**:
+DORA finds that delivery performance goes with organizational results:
 
-- **Profitability**: Teams with high DORA metrics are 2x more likely to exceed profitability targets
-- **Market Share**: 50% more likely to have higher market share
-- **Productivity**: 2x more likely to exceed productivity goals
-- **Customer Satisfaction**: 2x more likely to have happy customers
+- **2014**: high performers were twice as likely to exceed their profitability, market share and productivity goals ([2014 report](https://dora.dev/research/2014/))
+- **2019**: elite performers were twice as likely to meet or exceed their organizational performance goals ([2019 report, page 54](https://dora.dev/research/2019/dora-report/2019-dora-accelerate-state-of-devops-report.pdf))
 
 #### They Focus on Outcomes, Not Activities
 
@@ -255,6 +255,8 @@ Good metrics (DORA): How fast you deliver value and how reliably
 ### The Business Case for DORA Metrics
 
 #### Scenario: Legacy Bank vs. Digital Startup
+
+This is an invented example. The companies and every number in it are made up, to show how the metrics read side by side.
 
 **Legacy Bank** (Low Performer):
 
@@ -282,7 +284,7 @@ Good metrics (DORA): How fast you deliver value and how reliably
 - Production incidents resolved in minutes, not days
 - Developer retention: 95% (engineers love working there)
 
-**Result**: Startup captures 30% market share in 2 years despite having 1/100th the resources.
+**Question to ask**: Which of these differences could you check with your own delivery data, and which would need other evidence?
 
 ---
 
@@ -332,23 +334,23 @@ A well-designed platform (like Fawkes) directly improves all five metrics:
 
 #### ❌ "Our industry is different; this doesn't apply"
 
-**Reality**: DORA research spans every industry from finance to gaming to healthcare. The metrics apply universally.
+**Reality**: DORA's respondents come from organizations of every size and many different industries. Your context still matters, so compare an application with its own past, not with a different kind of application.
 
 #### ❌ "We need to slow down to improve quality"
 
-**Reality**: Elite performers deploy MORE frequently AND have LOWER change failure rates. Speed and stability go together.
+**Reality**: In the 2023 table above, the teams that deployed most often also had the lowest change failure rate. Speed and stability can improve together.
 
 #### ❌ "Our legacy systems prevent us from improving"
 
-**Reality**: Legacy systems are a constraint, not an excuse. Many elite performers maintain legacy systems.
+**Reality**: Legacy systems are a constraint, but you can still measure them and improve on last quarter.
 
 #### ❌ "Leadership only cares about features, not metrics"
 
-**Reality**: These metrics predict revenue, market share, and profitability. Leadership should care.
+**Reality**: DORA links delivery performance with goals leaders do care about, like profitability, market share and customer satisfaction.
 
 #### ❌ "100% success rate is the goal"
 
-**Reality**: Some failure is healthy. Elite performers have 8-15% CFR because they're taking appropriate risks.
+**Reality**: The elite group in DORA's 2023 report still had a 5% change failure rate. Aim to catch failures early and recover fast.
 
 ---
 
@@ -460,14 +462,14 @@ uses, then find it in the DORA metrics and in the logs (20 minutes).
 
 #### Question 2
 
-**An elite performer's Lead Time for Changes is:**
+**In DORA's 2023 report, an elite performer's Lead Time for Changes was:**
 
-- [x] A) Less than one hour
+- [ ] A) Between one week and one month
 - [ ] B) Between one day and one week
-- [ ] C) Less than one day
-- [ ] D) Between one hour and one day
+- [x] C) Less than one day
+- [ ] D) More than one month
 
-**Explanation**: Elite performers have lead times **less than one hour** from commit to production.
+**Explanation**: The 2023 elite group took **less than one day** from commit to production. The 2021 report put it at less than one hour, which is why the year matters.
 
 ---
 
@@ -486,14 +488,14 @@ uses, then find it in the DORA metrics and in the logs (20 minutes).
 
 #### Question 4
 
-**Elite performers have a Change Failure Rate of:**
+**In DORA's 2023 report, the elite group's Change Failure Rate was:**
 
-- [x] A) 0-15%
-- [ ] B) 16-30%
-- [ ] C) Less than 5%
-- [ ] D) 31-45%
+- [x] A) 5%
+- [ ] B) 10%
+- [ ] C) 15%
+- [ ] D) 64%
 
-**Explanation**: Elite performers maintain a CFR of **0-15%**, significantly better than other performers.
+**Explanation**: The groups were at **5%** (elite), 10% (high), 15% (medium) and 64% (low).
 
 ---
 
@@ -513,14 +515,14 @@ are unplanned responses to production incidents.
 
 #### Question 6
 
-**Your team deploys once per month. What performance level is this?**
+**Your team deploys twice a week. Which group in DORA's 2023 report deployed that often?**
 
 - [ ] A) Elite
-- [ ] B) High
-- [x] C) Medium
+- [x] B) High
+- [ ] C) Medium
 - [ ] D) Low
 
-**Explanation**: Once per month is **Medium** performance (between once per week and once per month).
+**Explanation**: Twice a week is in the **High** band (between once per day and once per week). It says how often you deploy, not how well: compare all five metrics, over time.
 
 ---
 
@@ -542,11 +544,11 @@ are unplanned responses to production incidents.
 **Why do DORA metrics matter to business leaders?**
 
 - [ ] A) They're required for compliance
-- [x] B) They predict profitability, market share, and customer satisfaction
+- [x] B) Good delivery performance goes with meeting goals like profitability, market share and customer satisfaction
 - [ ] C) They make engineers look good
 - [ ] D) They're easy to game
 
-**Explanation**: DORA metrics are **predictive of business outcomes**—2x more likely to exceed profitability goals, etc.
+**Explanation**: In DORA's 2019 report, elite performers were **twice as likely to meet or exceed their organizational performance goals**. It is a link found in survey answers, not a guarantee.
 
 ---
 
@@ -594,7 +596,7 @@ Congratulations! 🎉 You've completed Module 2. Let's recap:
 ✅ **You now understand**:
 
 - The five DORA metrics and what they measure
-- Why these metrics predict business success
+- What the research links these metrics to, and how strong that evidence is
 - How to calculate and interpret DORA metrics
 - The difference between Elite and Low performers
 - How Fawkes automates metrics collection
@@ -610,7 +612,7 @@ Congratulations! 🎉 You've completed Module 2. Let's recap:
 
 **For Developers**:
 
-- You understand what "good" looks like (Elite benchmarks)
+- You can read DORA's performance bands and know which year they come from
 - You can advocate for improvements using data
 - You know how to track your team's progress
 
@@ -675,12 +677,6 @@ Take 2 minutes to think about:
 - [DORA Quick Check](https://dora.dev/quickcheck/) - Assess your team in 5 minutes
 - [Google Cloud DORA Resources](https://cloud.google.com/blog/products/devops-sre/the-2023-accelerate-state-of-devops-report-is-here) - Implementation guides
 
-**🎥 Videos to Watch**:
-
-- "DORA Metrics Explained" by Dr. Nicole Forsgren (15 min)
-- "Why DORA Metrics Matter" by Gene Kim (20 min)
-- "Implementing DORA Metrics" by Charity Majors (30 min)
-
 **🛠️ Tools**:
 
 - [Four Keys Project](https://github.com/dora-team/fourkeys) - Open source DORA metrics tool (historical name: it predates the fifth metric)
@@ -744,8 +740,8 @@ In Module 3, you'll learn:
 ---
 
 **Module Author**: Fawkes Learning Team
-**Last Updated**: August 2026 — added the DORA five-metric update and
-replaced the simulated Hands-On Lab with a real lab against uFawkesObs
-**Version**: 1.1
+**Last Updated**: December 2026 — each research figure checked against the DORA
+report it comes from
+**Version**: 1.2
 **Based On**: DORA State of DevOps 2023 Report; five-metric update per
 [dora.dev](https://dora.dev/guides/dora-metrics-four-keys/) (2025)

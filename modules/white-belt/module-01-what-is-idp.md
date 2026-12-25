@@ -23,13 +23,16 @@ By the end of this module, you will be able to:
 
 ### Why It Matters
 
-**The Problem**: Modern software delivery involves dozens of tools, complex configurations, and countless decisions that slow teams down. According to the 2023 State of DevOps Report:
+**The Problem**: Modern software delivery involves dozens of tools, complex configurations, and countless decisions that slow teams down.
 
-- Elite performers deploy **417 times more frequently** than low performers
-- They have a **5,788 times lower** change failure rate
-- Their lead time for changes is **6,570 times faster**
+**The Solution**: Internal Delivery Platforms abstract away complexity and provide "golden paths" that help teams move fast while maintaining quality and security.
 
-**The Solution**: Internal Delivery Platforms abstract away complexity and provide "golden paths" that enable teams to move fast while maintaining quality and security.
+**What the research shows**: DORA's survey data finds real gains from platforms, and a real cost:
+
+- **Gains**: teams in organizations with a dedicated platform team reported 6% higher team productivity, and productivity was 5% higher where people could finish their tasks on the platform without another team ([DORA 2024 summary](https://dora.dev/research/2024/2024-DORA-Report-Infographic.pdf)).
+- **Cost**: people using a platform reported 8% lower delivery throughput than those without one ([DORA 2024 summary](https://dora.dev/research/2024/2024-DORA-Report-Infographic.pdf)). DORA also warns that change stability can drop if a platform isn't carefully managed ([DORA on platform engineering](https://dora.dev/capabilities/platform-engineering/)).
+
+These are associations in survey answers, not guarantees. That's why this course has you measure delivery before and after a change.
 
 **Your Role**: Understanding IDPs is the foundation for everything else in this dojo. You can't improve what you don't understand.
 
@@ -110,16 +113,16 @@ Platform Engineering: *"What do you need to be productive? Let me build that for
 - Version releases and communicate changes
 - Provide documentation and support
 
-### Team Topologies & Enabling Teams
+### Team Topologies & Platform Teams
 
-The book *Team Topologies* by Matthew Skelton and Manuel Pais introduces four fundamental team types. Platform teams are **Enabling Teams**.
+The book *Team Topologies* by Matthew Skelton and Manuel Pais introduces four fundamental team types. As a platform engineer, you are on a **platform team**. Definitions are summarized from [the authors' key concepts](https://teamtopologies.com/key-concepts).
 
 #### The Four Team Types
 
 1. **Stream-Aligned Teams**: Product/feature teams that deliver value to customers
-2. **Enabling Teams**: Help stream-aligned teams overcome obstacles (platform teams!)
+2. **Enabling Teams**: Help stream-aligned teams overcome obstacles and spot missing capabilities
 3. **Complicated Subsystem Teams**: Specialists for complex subsystems
-4. **Platform Teams**: Provide internal services to reduce cognitive load
+4. **Platform Teams**: Provide a compelling internal product that speeds up stream-aligned teams (this is you!)
 
 #### Platform Team Responsibilities
 
@@ -135,7 +138,7 @@ As a platform engineer, your job is to:
 
 #### The Developer Productivity Crisis
 
-Modern developers spend **70-80% of their time** on non-value-added activities:
+Without a platform, delivery work often includes:
 
 - Waiting for environments to be provisioned
 - Debugging CI/CD failures
@@ -145,27 +148,30 @@ Modern developers spend **70-80% of their time** on non-value-added activities:
 
 #### The Business Impact
 
+What organizations hope to change. Check each one with your own before-and-after numbers.
+
 Without a platform:
 
-- **Slower time to market**: Weeks or months to deploy new services
+- **Slower time to market**: New services wait on tickets and handoffs
 - **Higher operational costs**: Manual work doesn't scale
 - **Increased risk**: No standardization leads to security vulnerabilities
 - **Developer attrition**: Frustrated developers leave for better experiences
 
-With a platform:
+What a platform aims for:
 
-- **Faster deployments**: From weeks to minutes
-- **Lower costs**: Automation reduces manual work by 60-80%
+- **Faster starts**: Self-service in place of tickets
+- **Lower costs**: Less repeated manual work
 - **Better security**: Security built into golden paths
-- **Happier developers**: NPS increases by 30-50 points
+- **Happier developers**: Less friction, measured with regular surveys
 
 #### Real-World Example: Spotify
 
-Spotify's Backstage (which uFawkesDevX uses!) reduced their time to:
+Spotify built Backstage, which uFawkesDevX uses. Spotify's own engineering blog reports:
 
-- **Provision a new service**: From 4 weeks → 5 minutes
-- **Deploy to production**: From 2 hours → 10 minutes
-- **Onboard a new developer**: From 2 weeks → 1 day
+- **Start a new website**: from about 14 days to less than five minutes, using golden paths in Backstage ([Spotify Engineering, 2020](https://engineering.atspotify.com/2020/8/how-we-improved-developer-productivity-for-our-devops-teams))
+- **Time to a new engineer's tenth pull request**: from over 60 days to 20 after Backstage was introduced ([Spotify, 2021](https://backstage.spotify.com/blog/how-backstage-made-our-developers-more-effective))
+
+This is one company's account of its own tool, with no comparison group. Read it as an example, not as what you should expect.
 
 ### uFawkesDevX Platform Architecture
 
@@ -351,11 +357,11 @@ This lab walks you through starting the uFawkesDevX platform, exploring the Back
 **According to Team Topologies, what type of team is a platform team?**
 
 - [ ] A) Stream-aligned team
-- [x] B) Enabling team
+- [ ] B) Enabling team
 - [ ] C) Complicated subsystem team
-- [ ] D) Infrastructure team
+- [x] D) Its own type: a platform team
 
-**Explanation**: Platform teams are **enabling teams** that help stream-aligned teams overcome obstacles and reduce cognitive load.
+**Explanation**: **Platform team** is one of the four types. It provides an internal product that speeds up stream-aligned teams. An enabling team is different: it helps a stream-aligned team overcome obstacles.
 
 ---
 
@@ -407,7 +413,7 @@ This lab walks you through starting the uFawkesDevX platform, exploring the Back
 - [x] C) To accelerate delivery, reduce costs, and improve developer experience
 - [ ] D) To replace cloud providers
 
-**Explanation**: IDPs deliver **business value** through faster delivery, lower costs, better security, and improved developer satisfaction.
+**Explanation**: Those are the goals. Whether a platform reaches them has to be measured: DORA's 2024 data shows productivity gains alongside lower throughput.
 
 ---
 
@@ -506,7 +512,7 @@ Congratulations! 🎉 You've completed Module 1. Let's recap:
 
 **For Platform Engineers**:
 
-- You understand your role as an "enabling team"
+- You understand your role as a platform team
 - You know how to treat developers as customers
 - You can articulate the value of the platform to stakeholders
 
@@ -544,12 +550,6 @@ Take 2 minutes to think about:
 - [Backstage Documentation](https://backstage.io/docs/overview/what-is-backstage) - Learn more about Backstage
 - [Platform Engineering Community](https://platformengineering.org) - Join the community
 - [DORA Research](https://dora.dev) - Dive into the research behind DORA metrics
-
-**🎥 Videos to Watch**:
-
-- "What is Platform Engineering?" by Luca Galante (10 min)
-- "Spotify's Backstage Journey" (15 min)
-- "Building a Platform as a Product" by Camille Fournier (30 min)
 
 **💬 Community**:
 

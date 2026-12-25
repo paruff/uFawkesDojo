@@ -205,7 +205,7 @@ Deployment Frequency figure stays at 0.23, because it counts successful
 deployments.
 
 Recall from the theory doc: **elite performers have a nonzero CFR too**
-(0–15%). A dashboard showing 0% forever is a sign that failures aren't
+(5% in DORA's 2023 report). A dashboard showing 0% forever is a sign that failures aren't
 being reported, not that everything is perfect.
 
 ---
@@ -228,7 +228,7 @@ is the point.
    to show real numbers instead of "No data."
 
 (Suggested answers, don't peek until you've tried: 1 = Change Failure Rate
-or Time to Restore; 2 = 50%, which is well outside even the "Low" tier —
+or Time to Restore; 2 = 50%, which the lab labels `tier="low"` —
 one bad sample size isn't a real signal, which is itself worth noticing;
 3 = Deployment Frequency, because batch size shrank; 4 = Rework Rate,
 because AI-assisted code can ship fast and still need heavy correction;
