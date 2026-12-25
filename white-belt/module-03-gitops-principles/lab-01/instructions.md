@@ -51,7 +51,7 @@ make status
 - `jq` — JSON processor (install: `brew install jq` or `apt install jq`)
 - `docker` — runs `yq` in a container to convert YAML specs to JSON
 - `git` — version control
-- `cookiecutter` — `pip install cookiecutter`
+- `cookiecutter` — `pipx install cookiecutter`
 
 ---
 

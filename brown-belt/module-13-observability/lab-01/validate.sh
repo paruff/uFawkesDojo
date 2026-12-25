@@ -95,7 +95,7 @@ check_prerequisites() {
   if [ ${#missing[@]} -eq 0 ]; then
     record_test "Prerequisites" "PASS" "curl, jq, git, make installed"
   else
-    record_test "Prerequisites" "FAIL" "Missing: ${missing[*]} — install jq (brew/apt), pip install cookiecutter"
+    record_test "Prerequisites" "FAIL" "Missing: ${missing[*]} — install them with brew or apt"
   fi
 }
 

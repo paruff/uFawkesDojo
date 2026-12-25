@@ -251,7 +251,7 @@ print_summary() {
     fi
     echo "🎉 Congratulations! You've completed Brown Belt Module 15 Lab 01."
     echo "   You've implemented SLIs, SLOs, Error Budgets with uFawkesObs."
-    echo "   You're ready for the Brown Belt Assessment!"
+    echo "   Move on to Module 16: Advanced Incident Management."
     return 0
   else
     log_error "Some tests failed! ❌"

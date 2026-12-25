@@ -5,7 +5,7 @@
 **Difficulty**: Intermediate (White Belt complete required)
 **Runs against**: uFawkesPipe v2.0.1 and uFawkesDevX v1.2.0 (Docker Compose)
 
-> **Last run for real**: 2026-11-20, every step below, against uFawkesPipe v2.0.0 (Woodpecker 3.20.1) and uFawkesDevX v1.0.1. Where the platform behaves differently from what you might expect, the step says so. The Woodpecker runs used uFawkesDevX v1.0.1. The lab pins v1.2.0 now: its `python-flask-app` template differs from v1.0.1 by one comment in `src/app.py`, and Step 2's scaffold and pipeline generation were re-run on v1.2.0 (2026-11-21) with identical output. The pipeline runs themselves were not repeated on v1.2.0.
+> **Last run for real**: 2026-11-20, every step below, against uFawkesPipe v2.0.0 (Woodpecker 3.20.1) and uFawkesDevX v1.0.1. Where the platform behaves differently from what you might expect, the step says so. The versions pinned above run the same pipeline: uFawkesPipe v2.0.1 changes no file the lab uses (`compose.yaml`, `Makefile` and the generator are the same as in v2.0.0), and the uFawkesDevX v1.2.0 app template differs from v1.0.1 by one comment in `src/app.py`. Generating this lab's pipeline with both uFawkesPipe versions gave the same file (2026-12-25). The runs in Woodpecker were not repeated on the pinned versions.
 
 ---
 
@@ -24,21 +24,23 @@ By the end of this lab you will have:
 
 ## Prerequisites
 
-**Tools**: `docker` (with Compose), `curl`, `jq`, `git`, `gh` (logged in), `cookiecutter` (`pip install cookiecutter`).
+**Tools**: `docker` (with Compose), `curl`, `jq`, `git`, `gh` (logged in), `cookiecutter` (`pipx install cookiecutter`).
 
 **A GitHub OAuth App** (Woodpecker signs you in with it). At github.com/settings/developers → OAuth Apps → New OAuth App:
 
 - Homepage URL: `http://localhost:8000`
 - Authorization callback URL: `http://localhost:8000/authorize`
 
-If port 8000 is taken on your machine (a Docker container or an `ssh` tunnel often holds it), pick another port, say 8001, and use it everywhere below, including both URLs above and `WOODPECKER_UI_PORT`/`WOODPECKER_HOST` in `.env`.
+**The White Belt stack uses port 8000 too.** If uFawkesDevX is still running from Modules 1 to 4, stop it first: `cd ~/dojo-labs/uFawkesDevX && make stop`. This lab uses only its files.
+
+If port 8000 is taken by something else (a Docker container or an `ssh` tunnel often holds it), pick another port, say 8001, and use it everywhere below, including both URLs above and `WOODPECKER_UI_PORT`/`WOODPECKER_HOST` in `.env`.
 
 **Checkouts** (clone the tags this lab was run against):
 
 ```bash
 mkdir -p ~/dojo-labs && cd ~/dojo-labs
 git clone --branch v2.0.1 --depth 1 https://github.com/paruff/uFawkesPipe.git
-git clone --branch v1.2.0 --depth 1 https://github.com/paruff/uFawkesDevX.git
+git clone --branch v1.2.0 --depth 1 https://github.com/paruff/uFawkesDevX.git   # skip it if you kept the White Belt checkout
 ```
 
 **Configure and start uFawkesPipe**:
@@ -197,13 +199,22 @@ curl -s -X POST -H "Authorization: Bearer $WOODPECKER_TOKEN" -H 'Content-Type: a
 
 In the UI open the repo → the run, and click each step for its log. Steps: `clone`, `lint`, `dependency-scan`, `test`. The first run pulls the Python and Trivy images and downloads Trivy's vulnerability database, so it takes a few minutes; later runs are faster.
 
+**If `dependency-scan` is red on this first run**, the pipeline is working. Trivy checks the app against a vulnerability list that changes every day, so a finding can appear after this lab was written. Go to Step 5 to see which package it is. Raise that package to the "Fixed Version" in `requirements.txt`, commit, push and start another run.
+
 > ✅ **Checkpoint**: the run finishes green (`success`).
 
 ---
 
 ## Step 5 — Read the Scan Result (2 minutes)
 
-Click the **dependency-scan** step. Trivy scans the repo's files (`requirements.txt`) for known vulnerabilities in dependencies and fails the step on any finding (`--exit-code 1`). The JSON report is written to `artifacts/security/trivy-repo.json` inside the build workspace; it is not kept after the run.
+Click the **dependency-scan** step. Trivy scans the repo's files (`requirements.txt`) for known vulnerabilities in dependencies and fails the step on any finding (`--exit-code 1`). The JSON report is written to `artifacts/security/trivy-repo.json` inside the build workspace; it is not kept after the run, and the step log doesn't list the findings. To read them, run the same scan yourself:
+
+```bash
+cd ~/dojo-labs/uFawkesDevX/my-ci-lab-app
+docker run --rm -v "$PWD":/app aquasec/trivy:latest fs /app
+```
+
+**Expected**: a table for `requirements.txt` with 0 vulnerabilities, or one row for each finding with its installed and fixed version.
 
 Gitleaks (secrets), SonarQube (SAST) and image scanning are not part of this scaffold's pipeline. They appear in uFawkesPipe's own pipeline (Step 1) and in [Module 7: Security Scanning](../../module-07-security-scanning/README.md).
 
@@ -281,6 +292,7 @@ rm -rf ~/dojo-labs/uFawkesDevX/my-ci-lab-app
 | `500 could not create webhook in forge` | `WOODPECKER_EXPERT_WEBHOOK_HOST` empty or `localhost` | Set a public URL in `.env`, recreate the server, restart the agent |
 | Run stays `pending`/`running`, agent logs `queue: task expired` or `grpc ... Unavailable` | Agent lost its connection to the server | `docker compose -f compose.yaml restart woodpecker-agent`, then start a new run |
 | `lint` fails: `ruff: not found` | Contract has no install step | Use the Step 2.2 commands |
+| `dependency-scan` fails on an app you didn't change | A vulnerability was published for one of its packages | Run the scan in Step 5, raise the package in `requirements.txt`, push, start a new run |
 | `test` fails: `No module named 'src'` | Bare `pytest` does not add the repo root to the import path | Use `python -m pytest` |
 | Port 8000 already allocated | Another container or `ssh` tunnel holds it | Set `WOODPECKER_UI_PORT`/`WOODPECKER_HOST` in `.env` and use that port in the OAuth App |
 | Woodpecker data and login vanished | `make down` ran `down -v` | Sign in again and re-activate; stop with `docker compose ... stop` in future |

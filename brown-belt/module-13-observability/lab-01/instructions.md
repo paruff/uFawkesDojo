@@ -5,7 +5,7 @@
 **Difficulty**: Advanced (Modules 9-12 complete required)
 **Runs against**: [uFawkesObs `v1.0.1`](https://github.com/paruff/uFawkesObs/releases/tag/v1.0.1) (Docker Compose)
 
-> **Run for real on 2026-11-10 against `v1.0.1` (stable), from a fresh clone.** Steps 1 to 7 and `validate.sh` (12/12) were run through the stack's APIs. Grafana's browser-only clicks were not exercised in a browser. See the [audit](../../../docs/ai-sdlc/compose-curriculum/audit-2026-10-06.md).
+> **Run for real on 2026-11-10 against `v1.0.1` (stable), from a fresh clone.** Steps 1 to 7 and `validate.sh` (12/12) were run through the stack's APIs. Steps 3.2, 6 and 7 changed on 2026-12-25 and were re-run on `v1.0.0`, which has the same DORA code: the Step 6 alert now fires. Grafana's browser-only clicks were not exercised in a browser. See the [audit](../../../docs/ai-sdlc/compose-curriculum/audit-2026-10-06.md).
 
 ---
 
@@ -16,10 +16,10 @@ By the end of this lab you will have:
 1. Deployed the uFawkesObs observability stack with `make up`
 2. Explored Grafana datasources and pre-built dashboards
 3. Queried metrics with PromQL in Prometheus and Grafana
-3. Queried logs with LogQL in Loki and Grafana
-3. Explored distributed traces with Tempo in Grafana
-4. Configured alerting rules and Alertmanager notifications
-4. Enabled and verified the DORA metrics profile
+4. Queried logs with LogQL in Loki and Grafana
+5. Explored distributed traces with Tempo in Grafana
+6. Added alerting rules and seen where Alertmanager routes them
+7. Enabled and verified the DORA metrics profile
 
 ---
 
@@ -181,8 +181,8 @@ up
 # Container CPU usage
 rate(container_cpu_usage_seconds_total[5m])
 
-# Container memory usage
-(container_memory_usage_bytes / container_spec_memory_limit_bytes) * 100
+# Container memory usage, in megabytes
+container_memory_usage_bytes / 1024 / 1024
 
 # HTTP request rate (Prometheus's own API traffic; the demo app exports traces and
 # logs, not request metrics, so there is no http_requests_total)
@@ -194,17 +194,23 @@ histogram_quantile(0.95, sum by (le) (rate(prometheus_http_request_duration_seco
 
 ### 3.2 Build a Custom Query
 
-Try building this query step by step:
+Which part of Prometheus's own API is busiest? Build the answer one step at a time, and run it after each step:
 
-```promql
-# Container memory usage percentage by container
-(container_memory_usage_bytes / container_spec_memory_limit_bytes) * 100
-```
+1. Type `prometheus_http_requests_total` → a counter, with one series for each handler and status code
+2. Wrap it in a rate: `rate(prometheus_http_requests_total[5m])` → requests per second
+3. Add the status codes together, and keep one series for each handler:
 
-1. Type `container_memory_usage_bytes` → observe autocomplete
-2. Add division: `/ container_spec_memory_limit_bytes`
-3. Multiply by 100: `* 100`
-4. Add `by (container)` to group by container
+   ```promql
+   sum by (handler) (rate(prometheus_http_requests_total[5m]))
+   ```
+
+4. Keep the top three:
+
+   ```promql
+   topk(3, sum by (handler) (rate(prometheus_http_requests_total[5m])))
+   ```
+
+**Expected**: three rows, each with a `handler` label. `by (…)` belongs to an aggregation like `sum`. Added to the end of a plain expression, it is a parse error.
 
 > ✅ **Checkpoint**: You can write PromQL queries and see results in Prometheus and Grafana
 
@@ -326,14 +332,15 @@ groups:
           summary: "High memory usage on {{ $labels.instance }}"
 
       # uFawkesObs emits no per-deployment result metric, so alert on the
-      # change failure rate dora-api computes (percent of deployments that failed).
+      # change failure rate dora-api computes. Despite its name, dora_cfr_pct is a
+      # ratio from 0 to 1, so 15% is 0.15. A threshold of 15 could never fire.
       - alert: HighChangeFailureRate
-        expr: dora_cfr_pct > 15
+        expr: dora_cfr_pct > 0.15
         for: 1m
         labels:
           severity: critical
         annotations:
-          summary: "Change failure rate is {{ $value }}% for {{ $labels.team_id }}"
+          summary: "Change failure rate is {{ $value | humanizePercentage }} for {{ $labels.team_id }}"
 EOF
 ```
 
@@ -407,10 +414,6 @@ make up-dora
 until curl -sf http://localhost:8088/health > /dev/null; do sleep 2; done
 ```
 
-> `make down` does not stop this stack at this version: it runs `docker compose down`
-> without the profiles `make up` started
-> ([uFawkesObs#617](https://github.com/paruff/uFawkesObs/issues/617)), so it changes nothing.
-
 ### 7.2 Verify the DORA service
 
 ```bash
@@ -464,7 +467,36 @@ curl -s http://localhost:8088/metrics | grep '^dora_deployment_frequency'
 dora_deployment_frequency_per_week{team_id="your-name/dojo-lab",tier="low"} 0.23333333333333334
 ```
 
-> ✅ **Checkpoint**: DORA profile enabled and test event processed
+### 7.5 See your alert fire
+
+Your `HighChangeFailureRate` rule from Step 6 is **inactive**, because nothing has failed yet. Send one failed deployment for a second service:
+
+```bash
+curl -s -w "  HTTP %{http_code}\n" -X POST http://localhost:8088/event \
+  -H "Content-Type: application/json" \
+  -d '{
+    "schema_version": "1.0",
+    "event_type": "deployment",
+    "repo": "your-name/alert-test",
+    "service": "alert-test",
+    "environment": "production",
+    "commit_sha": "'"$(printf '%040d' 8)"'",
+    "deployed_at": "'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'",
+    "status": "failed",
+    "pipeline_url": "https://example.com/ci/8"
+  }'
+```
+
+Wait about two minutes (the compute loop, the scrape, then the rule's `for: 1m`), then ask Prometheus:
+
+```bash
+curl -s --data-urlencode 'query=ALERTS{alertname="HighChangeFailureRate"}' \
+  http://localhost:9090/api/v1/query | jq -r '.data.result[].metric | "\(.team_id) \(.alertstate)"'
+```
+
+**Expected output**: `your-name/alert-test firing` (it reads `pending` during the first minute).
+
+> ✅ **Checkpoint**: DORA profile enabled, test event processed, and an alert you wrote has fired
 
 ---
 
@@ -501,20 +533,25 @@ Failed      : 0
 
 The target count and the rule count can differ a little between runs. Note what this script does
 not check: it passes on a stack you have only started, whether or not your alert rules are loaded
-or your event was processed. Use the commands in Steps 6.3 and 7.4 for that.
+or your event was processed. Use the commands in Steps 6.3, 7.4 and 7.5 for that.
 
 ---
 
 ## Clean Up
 
-```bash
-# Stop the stack and remove its volumes (the profiles matter: plain `make down` leaves it running)
-cd ~/dojo-labs/uFawkesObs
-docker compose --profile '*' down -v --remove-orphans
+**Going on to Module 14? Leave the stack running.** Modules 14, 15 and 16 use it, and Module 14 counts the event you sent in Step 7.3.
 
-# Remove data (optional)
-rm -rf data/
+To take a break, stop the stack. Your events, metrics and logs stay in `data/`:
+
+```bash
+cd ~/dojo-labs/uFawkesObs
+make down
+
+# When you come back
+make up-dora
 ```
+
+To start over from nothing, run `make down`, delete the contents of `data/`, and run `make init` again before the next start.
 
 ---
 

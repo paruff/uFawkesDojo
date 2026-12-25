@@ -2,7 +2,7 @@
 
 **Belt Level**: 🟤 Brown Belt
 **Estimated Time**: 3-4 hours (25 min theory + 60 min lab + 10 min quiz)
-**Prerequisites**: Modules 9-12 complete, uFawkesObs v1.1.0-rc.1 running locally
+**Prerequisites**: Modules 9-12 complete, uFawkesObs v1.0.1 (the lab starts it)
 **DORA Capability**: Observability, Monitoring, Alerting
 
 ---
@@ -79,9 +79,9 @@ This lab walks you through:
 4. Configuring alerting rules and Alertmanager
 5. Enabling DORA metrics profile and verifying metrics collection
 
-**Runs against**: [uFawkesObs `v1.1.0-rc.1`](https://github.com/paruff/uFawkesObs/releases/tag/v1.1.0-rc.1) (Docker Compose), a **pre-release**
+**Runs against**: [uFawkesObs `v1.0.1`](https://github.com/paruff/uFawkesObs/releases/tag/v1.0.1) (Docker Compose)
 
-> **Run for real on 2026-10-07 against `v1.1.0-rc.1` (pre-release), through the stack's APIs.** Grafana's browser-only clicks were not exercised in a browser. See the [audit](../../docs/ai-sdlc/compose-curriculum/audit-2026-10-06.md).
+> **Run for real on 2026-11-10 against `v1.0.1` (stable), from a fresh clone, through the stack's APIs.** Grafana's browser-only clicks were not exercised in a browser. See the [audit](../../docs/ai-sdlc/compose-curriculum/audit-2026-10-06.md).
 
 **Prerequisites**: Module 12 complete, a pinned uFawkesObs checkout (the lab shows how)
 

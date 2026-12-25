@@ -45,7 +45,7 @@ check_prerequisites() {
   if [ ${#missing[@]} -eq 0 ]; then
     record_test "Prerequisites" "PASS" "docker, docker compose, git, curl, jq, cookiecutter installed"
   else
-    record_test "Prerequisites" "FAIL" "Missing: ${missing[*]} (cookiecutter: pip install cookiecutter)"
+    record_test "Prerequisites" "FAIL" "Missing: ${missing[*]} (cookiecutter: pipx install cookiecutter)"
   fi
 }
 

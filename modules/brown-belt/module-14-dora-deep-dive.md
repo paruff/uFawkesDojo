@@ -57,13 +57,15 @@ You've mastered this module when you can:
 
 ### The Five DORA Metrics (Refresher)
 
-| Metric | What It Measures | Elite Performance |
+| Metric | What It Measures | Elite group, 2023 |
 |--------|-------------------|-------------------|
-| **Deployment Frequency** | How often you deploy | Multiple per day |
-| **Lead Time for Changes** | Commit → Production time | < 1 hour |
-| **Change Failure Rate** | % of deployments causing failures | 0-15% |
-| **Mean Time to Restore** | Time to recover from failure | < 1 hour |
-| **Deployment Rework Rate** | % of deployments caused by incidents | Lower is better |
+| **Deployment Frequency** | How often you deploy | On demand |
+| **Lead Time for Changes** | Commit → Production time | Less than one day |
+| **Change Failure Rate** | % of deployments causing failures | 5% |
+| **Failed Deployment Recovery Time** | Time to recover from a failed deployment | Less than one hour |
+| **Deployment Rework Rate** | % of deployments caused by incidents | Not measured until 2024 |
+
+The last column is from [DORA's 2023 report](https://dora.dev/research/2023/dora-report/2023-dora-accelerate-state-of-devops-report.pdf), page 12. Use it for scale, not as a target: compare an application with its own past.
 
 Deployment Rework Rate measures unplanned deployments made in response to a production incident. DORA groups Deployment Frequency, Change Lead Time, and Failed Deployment Recovery Time as throughput. Change Failure Rate and Deployment Rework Rate measure instability.
 

@@ -95,7 +95,7 @@ check_prerequisites() {
   if [ ${#missing[@]} -eq 0 ]; then
     record_test "Prerequisites" "PASS" "curl, jq, git, make installed"
   else
-    record_test "Prerequisites" "FAIL" "Missing: ${missing[*]} — install jq (brew/apt), pip install cookiecutter"
+    record_test "Prerequisites" "FAIL" "Missing: ${missing[*]} — install them with brew or apt"
   fi
 }
 
@@ -220,10 +220,10 @@ check_prometheus_metrics() {
       if echo "$body" | jq -e '.status == "success" and (.data.result | length) > 0' > /dev/null 2>&1; then
         log_success "  $metric: queryable"
       elif [[ "$metric" == dora_lead_time_* || "$metric" == dora_fdrt_* ]]; then
-        # The lab's events carry no first_commit_at or pr_merged_at (lead time) and
-        # no failed deploy followed by a success (FDRT), so these have no input:
-        # "no data" here is the lab's expected result, not a failure.
-        log_info "  $metric: no data (expected: the lab's events give it no input)"
+        # Lead time needs an event with first_commit_at, and FDRT needs a failed
+        # deploy followed by a success. The lab's Step 2 sends both, but this script
+        # also runs on a stack that has only its own events, so "no data" isn't a failure.
+        log_info "  $metric: no data (send the Step 2 events to give it some)"
       else
         log_error "  $metric: query succeeded but no data"
         all_pass=false
@@ -235,7 +235,7 @@ check_prometheus_metrics() {
   done
 
   if [ "$all_pass" = "true" ]; then
-    record_test "DORA Metrics Query" "PASS" "DORA metrics queryable via PromQL (lead time has no input on this lab's events)"
+    record_test "DORA Metrics Query" "PASS" "DORA metrics queryable via PromQL"
   else
     record_test "DORA Metrics Query" "FAIL" "One or more DORA metrics not queryable"
   fi
@@ -392,7 +392,7 @@ print_summary() {
     echo ""
     echo "🎉 Congratulations! You've completed Brown Belt Module 14 Lab 01."
     echo "   You've built a complete DORA metrics pipeline with uFawkesObs."
-    echo "   You're ready for the Brown Belt Assessment!"
+    echo "   Move on to Module 15: SLIs, SLOs, and Error Budgets."
     return 0
   else
     log_error "Some tests failed! ❌"

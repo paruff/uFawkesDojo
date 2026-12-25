@@ -5,7 +5,7 @@
 **Difficulty**: Intermediate (Module 5 complete required)
 **Runs against**: uFawkesPipe v2.0.1 and uFawkesDevX v1.2.0 (Docker Compose)
 
-> **Last run for real**: 2026-11-20, every step below, against uFawkesPipe v2.0.0 (Woodpecker 3.20.1) and uFawkesDevX v1.0.1. Where the platform behaves differently from what you might expect, the step says so. The Woodpecker runs used uFawkesDevX v1.0.1. The lab pins v1.2.0 now: its `python-flask-app` template differs from v1.0.1 by one comment in `src/app.py`, and Step 2's scaffold and pipeline generation were re-run on v1.2.0 (2026-11-21) with identical output. The pipeline runs themselves were not repeated on v1.2.0.
+> **Last run for real**: 2026-11-20, every step below, against uFawkesPipe v2.0.0 (Woodpecker 3.20.1) and uFawkesDevX v1.0.1. Where the platform behaves differently from what you might expect, the step says so. The versions pinned above run the same pipeline: uFawkesPipe v2.0.1 changes no file the lab uses (`compose.yaml`, `Makefile` and the generator are the same as in v2.0.0), and the uFawkesDevX v1.2.0 app template differs from v1.0.1 by one comment in `src/app.py`. Generating this lab's pipeline with both uFawkesPipe versions gave the same file (2026-12-25). The runs in Woodpecker were not repeated on the pinned versions.
 
 ---
 
@@ -23,9 +23,10 @@ By the end of this lab you will have:
 
 ## Prerequisites
 
-This lab continues [Module 5](../../module-05-ci-fundamentals/lab-01/instructions.md). Follow its **Prerequisites** section to set up the tools, the GitHub OAuth App, the `uFawkesPipe` and `uFawkesDevX` checkouts, `.env`, the stack, and your `WOODPECKER_TOKEN`. Two things from there matter here:
+This lab continues [Module 5](../../module-05-ci-fundamentals/lab-01/instructions.md). Follow its **Prerequisites** section to set up the tools, the GitHub OAuth App, the `uFawkesPipe` and `uFawkesDevX` checkouts, `.env`, the stack, and your `WOODPECKER_TOKEN`. Three things from there matter here:
 
 - Start only the two services this lab needs: `docker compose -f compose.yaml up -d woodpecker-server woodpecker-agent`.
+- If the White Belt stack is running, stop it first: it uses port 8000 too (`cd ~/dojo-labs/uFawkesDevX && make stop`).
 - Never stop the stack with `make down` (it runs `down -v` and deletes your Woodpecker login and repo activations). Use `docker compose -f compose.yaml stop`.
 
 Verify the stack and your token:
@@ -50,15 +51,15 @@ This lab assumes you've read the [Module 6 theory](../README.md#theory-summary-2
 
 The golden-path templates are example repos, each with a `.fawkespipe.yml` contract and the `.woodpecker.yml` generated from it:
 
-- [`paruff/python-fawkes-path`](https://github.com/paruff/python-fawkes-path) (Python, FastAPI)
-- [`paruff/java-fawkes-path`](https://github.com/paruff/java-fawkes-path) (Java, Spring Boot)
+- [`uFawkes/python-fawkes-path`](https://github.com/uFawkes/python-fawkes-path) (Python, FastAPI)
+- [`uFawkes/java-fawkes-path`](https://github.com/uFawkes/java-fawkes-path) (Java, Spring Boot)
 
 A JavaScript template is planned but does not exist yet.
 
 ```bash
 cd ~/dojo-labs
-git clone --depth 1 https://github.com/paruff/python-fawkes-path.git
-git clone --depth 1 https://github.com/paruff/java-fawkes-path.git
+git clone --depth 1 https://github.com/uFawkes/python-fawkes-path.git
+git clone --depth 1 https://github.com/uFawkes/java-fawkes-path.git
 for r in python java; do
   echo "== $r"
   sed -n '/^stages:/,$p' $r-fawkes-path/.fawkespipe.yml
@@ -66,14 +67,14 @@ for r in python java; do
 done
 ```
 
-**What you'll see**:
+**What you'll see** (checked on 2026-12-25; these two repos are not pinned to a version, so they can change):
 
 - `python-fawkes-path` enables only `build` and `notify_obs`, so its generated pipeline has steps `build` and `notify-obs`.
 - `java-fawkes-path` enables `test`, `dependency_scan`, `build` and `image_scan`, with `advanced.timeout: 20`. Its pipeline has steps `test`, `dependency-scan`, `build` and `image-scan`.
 
 A contract names stages; `make generate-pipeline` turns each enabled stage into one Woodpecker step. The stage list is the golden path, so a team gets the same steps in the same order by copying a contract instead of writing pipeline YAML. For the full list of stages, read `STAGE_ORDER` in `uFawkesPipe/scripts/generate_woodpecker_yml.py`.
 
-uFawkesPipe's `examples/` directory also has contracts for Python, Java, Node.js and Go (`.fawkespipe-python-flask.yml`, `.fawkespipe-java-maven.yml`, `.fawkespipe-nodejs-express.yml`, `.fawkespipe-go.yml`). They enable `sast`, `build`, `image_scan` and `push`, which need SonarQube and registry credentials this lab does not set up. They come back in [Module 7](../../module-07-security-scanning/README.md).
+uFawkesPipe's `examples/` directory also has contracts for Python, Java, Node.js and Go (`.fawkespipe-python-flask.yml`, `.fawkespipe-java-maven.yml`, `.fawkespipe-nodejs-express.yml`, `.fawkespipe-go.yml`). They enable `sast`, `build`, `image_scan` and `push`, which need SonarQube and registry credentials this lab does not set up. At v2.0.1 the Java and Node.js ones stop with `unsupported dependency_scan.tools`, because the generator accepts one scanner and they list two. They come back in [Module 7](../../module-07-security-scanning/README.md).
 
 > ✅ **Checkpoint**: you can say which stages a contract enables and which steps they generate.
 
@@ -259,6 +260,7 @@ rm -rf ~/dojo-labs/uFawkesDevX/my-golden-path-app ~/dojo-labs/python-fawkes-path
 | `500 could not create webhook in forge` | `WOODPECKER_EXPERT_WEBHOOK_HOST` empty or `localhost` | Set a public URL in `.env`, recreate the server, restart the agent |
 | Run stays `pending`/`running` | Agent lost its connection to the server | `docker compose -f compose.yaml restart woodpecker-agent`, then start a new run |
 | `lint` fails: `ruff: not found`, or `test` fails: `No module named 'src'` | Contract commands skip the install step or use bare `pytest` | Use the Step 2.2 commands |
+| `dependency-scan` fails on an app you didn't change | A vulnerability was published for one of its packages | See Module 5, Steps 4 and 5 |
 | Contract has `advanced.parallel` but nothing changes | The generator ignores it | Remove it; parallelism comes from steps with no `depends_on` |
 | Validation: `Parallel Execution` fails | `lint` or `dependency_scan` is not enabled in the contract, or the run predates the change | Enable both, regenerate, push, start a new run |
 | Woodpecker data and login vanished | `make down` ran `down -v` | Sign in again and re-activate; stop with `docker compose ... stop` in future |

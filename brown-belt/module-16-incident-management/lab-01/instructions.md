@@ -36,7 +36,7 @@ cd ~/dojo-labs/uFawkesObs
 make status
 ```
 
-**Expected**: every container `Up`, and every health endpoint `✅`.
+**Expected**: every container `Up`, and every health endpoint `✅`. If nothing is running, start it with `make up-dora`, then run `./scripts/wait-healthy.sh`.
 
 **Required**: Modules 13, 14, 15 completed
 
@@ -325,7 +325,7 @@ docker compose start node-exporter    # in case it is still stopped
 rm -f ~/dojo-labs/incident-roles.md ~/dojo-labs/incident-timeline.txt ~/dojo-labs/postmortem-*.md
 ```
 
-`make down` does not stop this stack at this version: it runs `docker compose down` without the profiles the stack started with ([uFawkesObs#617](https://github.com/paruff/uFawkesObs/issues/617)). To stop it, use `docker compose --profile '*' down`.
+To stop the stack, run `make down`. Its data stays in `data/`.
 
 ---
 

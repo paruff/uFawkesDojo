@@ -1,7 +1,7 @@
 # Lab 01: Scaffold a Service Using the uFawkesDevX Golden Path Template
 
 **Module**: White Belt — Module 1: What is an Internal Delivery Platform?
-**Estimated Time**: 20 minutes
+**Estimated Time**: about 25 minutes of your time (an estimate, not timed), plus the first image build in Step 2, which depends on your machine and connection
 **Difficulty**: Beginner (basic Docker and command line knowledge required)
 **Runs against**: [uFawkesDevX v1.2.0](https://github.com/paruff/uFawkesDevX/releases/tag/v1.2.0) (Docker Compose)
 
@@ -46,8 +46,8 @@ that runs on your laptop.
 - Node.js 22 or 24 — `make build` bundles the Backstage backend on your machine first (Node 26 is not supported). If you don't have it, see the container alternative in Step 2
 - `git` — version control
 - `curl` — HTTP client
-- `python3` and `pip` — for Cookiecutter
-- `cookiecutter` — `pip install cookiecutter`
+- `python3` — for Cookiecutter
+- `cookiecutter` — `pipx install cookiecutter` ([install pipx](https://pipx.pypa.io/) first if you don't have it). On recent Ubuntu and Debian, `pip install cookiecutter` stops with `externally-managed-environment`
 
 **Verify prerequisites**:
 
@@ -246,49 +246,12 @@ cat hello-devx/.devcontainer/devcontainer.json
 
 ---
 
-## Step 5 — Register the Service in Backstage (5 minutes)
+## Step 5 — Register the Service with the Score Service (5 minutes)
 
-You have two options to register the service. We'll use the Score service API
-since that's the platform's intended workflow.
+You post the spec to the Score service's API. It needs only the JSON you send, not a
+Git repository.
 
-### 5.1 Push to a Git Repository (Required for Score Service)
-
-The Score service expects a Git repository. For this lab, we'll initialize a
-local Git repo and push to a temporary GitHub repo (or use a local file:// URL
-if you prefer).
-
-**Option A: Quick local Git repo (simplest for lab)**
-
-```bash
-cd ~/dojo-labs/uFawkesDevX/hello-devx
-
-# Initialize Git repo (-b main: your git's default branch may be master)
-git init -b main
-git add .
-git commit -m "Initial commit: hello-devx golden path scaffold"
-
-# Create a bare repo to act as "remote"
-cd ..
-git clone --bare hello-devx hello-devx.git
-cd hello-devx
-git remote add origin ../hello-devx.git
-git push -u origin main
-```
-
-**Option B: Push to GitHub (if you have a GitHub account)**
-
-```bash
-# Create a new repo on GitHub named "hello-devx", then:
-cd ~/dojo-labs/uFawkesDevX/hello-devx
-git init
-git add .
-git commit -m "Initial commit: hello-devx golden path scaffold"
-git branch -M main
-git remote add origin https://github.com/<your-username>/hello-devx.git
-git push -u origin main
-```
-
-### 5.2 Register via Score Service API
+### 5.1 Post the spec
 
 The Score service validates the spec and registers the workload. Its API takes
 **JSON**, not YAML, and a plugin on the service rejects any spec without
@@ -315,7 +278,7 @@ with `Invalid Score specification`.
 > returned the record. It also tries to notify uFawkesPipe; with
 > `PIPELINE_WEBHOOK_URL` unset in `.env` it skips that call.
 
-### 5.3 Verify the registration
+### 5.2 Verify the registration
 
 ```bash
 curl -s http://localhost:8000/api/score/specs/hello-devx | jq '{name, version, status}'
@@ -352,9 +315,21 @@ make coder-push-template
 Then in Coder UI (`CODER_ACCESS_URL`):
 1. Click **New workspace**
 2. Select **devcontainer-docker** template
-3. Enter your `hello-devx` Git repo URL
+3. Enter your `hello-devx` Git repo URL (this is the only step that needs the service in Git; see below)
 4. Launch — you'll be in a devcontainer with Python 3.12, pre-installed deps,
    and the Flask app ready to run
+
+Coder clones from a Git address that its containers can reach, so push `hello-devx` to
+a repo of your own first. Create an empty one on GitHub, then:
+
+```bash
+cd ~/dojo-labs/uFawkesDevX/hello-devx
+git init -b main
+git add .
+git commit -m "Initial commit: hello-devx golden path scaffold"
+git remote add origin https://github.com/<your-username>/hello-devx.git
+git push -u origin main
+```
 
 ---
 
@@ -390,7 +365,7 @@ Failed      : 0
 [✓] All tests passed! ✅
 
 🎉 Congratulations! You have completed White Belt Module 1 Lab 01.
-   Your service is scaffolded, validated, and cataloged.
+   Your service is scaffolded, validated, and registered.
    Move on to Module 02: DORA Metrics.
 ```
 
@@ -398,18 +373,23 @@ Failed      : 0
 
 ## Clean Up
 
-When you are done with the lab, remove the resources:
+**Keep your uFawkesDevX checkout: the Module 3 and 4 labs use this stack again.** Module 2
+doesn't need it, so you can stop it until then. Your registered spec is kept:
 
 ```bash
-# Stop uFawkesDevX
 cd ~/dojo-labs/uFawkesDevX
-make down
+make stop
 
-# Remove the Docker network
+# When you start Module 3
+make up
+```
+
+When you have finished Module 4, remove it all. This deletes the stack's data:
+
+```bash
+cd ~/dojo-labs/uFawkesDevX
+docker compose down -v
 docker network rm fawkes-net
-
-# Optional: remove the lab directory
-rm -rf ~/dojo-labs
 ```
 
 ---
@@ -419,14 +399,14 @@ rm -rf ~/dojo-labs
 | Problem | Cause | Fix |
 |---------|-------|-----|
 | `docker: command not found` | Docker not installed | Install Docker Desktop |
-| `make network` fails: network exists | Previous lab didn't clean up | `docker network rm fawkes-net && make network` |
 | `make build` fails in the Backstage bundle | Node isn't 22 or 24 | Use the `docker run ... node:24` command in Step 2 |
 | `make up` fails: port is already allocated | Another service holds 7007, 7080 or 8000 | Stop it, or set `GATEWAY_PORT` in `.env` |
 | Coder stuck on "Connecting..." | `CODER_ACCESS_URL` is `localhost` | Set to LAN IP in `.env`, run `make up` again |
 | Backstage catalog calls return 401 | The API needs a token | `curl localhost:7007/api/auth/guest/refresh` returns a guest token; send it as `Authorization: Bearer` |
-| `cookiecutter: command not found` | Cookiecutter not installed | `pip install cookiecutter` |
-| Score service returns 400 `Invalid Score specification` | The body fails the `score.dev/v1b1` schema, or isn't JSON | Post JSON as in Step 5.2; check `details` in the response |
-| Score service returns 400 `Plugin example-validator validation failed` | The spec has no `metadata.annotations` | Add an annotation, as in Step 5.2 |
+| `cookiecutter: command not found` | Cookiecutter not installed | `pipx install cookiecutter`, then open a new shell |
+| `error: externally-managed-environment` | Your system's Python doesn't allow `pip install` | Use `pipx install cookiecutter` |
+| Score service returns 400 `Invalid Score specification` | The body fails the `score.dev/v1b1` schema, or isn't JSON | Post JSON as in Step 5.1; check `details` in the response |
+| Score service returns 400 `Plugin example-validator validation failed` | The spec has no `metadata.annotations` | Add an annotation, as in Step 5.1 |
 | `make check-gid` fails with `No such file or directory` | Docker Desktop for Mac and Colima have no host `docker.sock` to read | Use the `docker run ... stat` command in Step 1 |
 
 ---

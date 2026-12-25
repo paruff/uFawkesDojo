@@ -37,7 +37,7 @@ cd ~/dojo-labs/uFawkesObs
 make status
 ```
 
-**Expected**: every container `Up`, and every health endpoint `✅`.
+**Expected**: every container `Up`, and every health endpoint `✅`. If nothing is running, start it with `make up-dora`, then run `./scripts/wait-healthy.sh`.
 
 **Required**: Modules 13 & 14 completed
 
@@ -411,4 +411,4 @@ You've now implemented a complete SLI/SLO/Error Budget loop on a real service: m
 
 ---
 
-➡️ **Next**: Return to [Module 15 README](../README.md), then prepare for the **Brown Belt Assessment**!
+➡️ **Next**: Return to [Module 15 README](../README.md), then continue to **Module 16: Advanced Incident Management**.
