@@ -28,12 +28,7 @@ Continuous Integration is the foundation of modern software delivery:
 - **Integration Hell Prevention**: Integrate early, integrate often
 - **Fast Feedback**: Know within minutes if your change breaks something
 - **Quality Gates**: Automated checks before code reaches production
-- **DORA Impact**: Teams with CI are 2x more likely to be high performers
-
-According to DORA research, elite performers compared to low performers:
-- Deploy **973 times more frequently**
-- Have **6,570 times faster** lead time for changes
-- Have **3 times lower** change failure rate
+- **DORA Impact**: DORA's research links CI with better delivery performance (see [How CI Improves DORA Metrics](#how-ci-improves-dora-metrics))
 
 ### Success Criteria
 
@@ -100,14 +95,21 @@ Developer B: commits 5x/day → automated build+test → immediate feedback
 
 ### How CI Improves DORA Metrics
 
-| DORA Metric | CI Impact | Elite Performance |
-|-------------|-----------|-------------------|
-| **Deployment Frequency** | Enables multiple deploys/day with confidence | Multiple per day |
-| **Lead Time for Changes** | Reduces commit-to-deploy from hours to minutes | <1 hour |
-| **Change Failure Rate** | Catches bugs before production | 0-15% |
-| **Mean Time to Restore** | Small changes = easier rollback | <1 hour |
+| DORA Metric | How CI can help | Elite group in DORA's 2023 report |
+|-------------|-----------------|-----------------------------------|
+| **Deployment Frequency** | Keeps the mainline ready to deploy | On demand |
+| **Lead Time for Changes** | Shortens the wait for build and test results | Less than one day |
+| **Change Failure Rate** | Catches some bugs before production | 5% |
+| **Failed Deployment Recovery Time** | Small changes are easier to roll back | Less than one hour |
 
-**Research shows**: Teams with CI are 2x more likely to be high performers on DORA metrics.
+**What the research shows**:
+
+- **2015**: teams performed better when developers merged their work into trunk at least daily ([DORA on continuous integration](https://dora.dev/capabilities/continuous-integration/)).
+- **2021**: elite performers who met their reliability targets were 5.8 times more likely to use CI ([2021 report, page 26](https://dora.dev/research/2021/dora-report/2021-dora-accelerate-state-of-devops-report.pdf)).
+- **2022**: high performers who met their reliability targets were 1.4 times more likely to use CI than others ([2022 report, page 30](https://dora.dev/research/2022/dora-report/2022-dora-accelerate-state-of-devops-report.pdf)).
+- **2023**: CI on its own had a minor positive effect, and all of it came through continuous delivery ([2023 report, pages 21 and 24](https://dora.dev/research/2023/dora-report/2023-dora-accelerate-state-of-devops-report.pdf)).
+
+The size of the link changes from year to year, and it comes from survey answers. CI helps most as one part of continuous delivery.
 
 ---
 

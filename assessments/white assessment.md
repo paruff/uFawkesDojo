@@ -173,13 +173,13 @@ D) They are unrelated concepts
 **Question 11**: What are the five key DORA metrics?
 
 A) Uptime, latency, cost, scalability
-B) Deployment frequency, lead time, MTTR, change failure rate, rework rate
+B) Deployment frequency, lead time, failed deployment recovery time, change failure rate, rework rate
 C) Code coverage, bug count, technical debt, velocity
 D) Commits, pull requests, releases, rollbacks
 
 <details>
 <summary>Answer</summary>
-**B** - The five DORA metrics are: deployment frequency, lead time for changes, time to restore service (MTTR), change failure rate, and deployment rework rate (added in 2025).
+**B** - The five DORA metrics are: deployment frequency, lead time for changes, failed deployment recovery time (it replaced MTTR in 2023), change failure rate, and deployment rework rate (added in 2024).
 </details>
 
 ---
@@ -193,7 +193,7 @@ D) Once per month
 
 <details>
 <summary>Answer</summary>
-**C** - Elite performers deploy multiple times per day, enabling fast feedback and reduced risk per deployment.
+**C** - In DORA's 2023 report the elite group deployed on demand, which gives fast feedback and smaller changes.
 </details>
 
 ---
@@ -226,16 +226,16 @@ D) Minimum Test Requirements
 
 ---
 
-**Question 15**: What is considered "elite" performance for change failure rate?
+**Question 15**: What was the elite group's change failure rate in DORA's 2023 report?
 
 A) 0% (no failures)
-B) 0-15%
-C) 15-30%
-D) 30-45%
+B) 5%
+C) 15%
+D) 64%
 
 <details>
 <summary>Answer</summary>
-**B** - Elite performers have a change failure rate of 0-15%.
+**B** - The elite group was at 5%, against 10% (high), 15% (medium) and 64% (low).
 </details>
 
 ---
@@ -263,7 +263,7 @@ D) They only matter for engineering teams
 
 <details>
 <summary>Answer</summary>
-**B** - Research shows high DORA performers are 2x more likely to meet/exceed business goals.
+**B** - In DORA's 2019 report, elite performers were twice as likely to meet or exceed their organizational performance goals. It is a link found in survey answers, not a guarantee.
 </details>
 
 ---
@@ -277,7 +277,7 @@ D) You must choose between frequency or stability
 
 <details>
 <summary>Answer</summary>
-**C** - Elite performers deploy more frequently AND have lower change failure rates - you don't trade one for the other.
+**C** - In DORA's 2023 report the group that deployed most often also had the lowest change failure rate.
 </details>
 
 ---
