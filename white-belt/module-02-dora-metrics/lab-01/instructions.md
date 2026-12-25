@@ -59,9 +59,7 @@ Without this, Prometheus, Loki and Tempo can't write their data and the stack
 stops with `dependency failed to start`. Skip it on a Mac:
 
 ```bash
-sudo chown -R 472 data/grafana
-sudo chown -R 65534 data/prometheus data/alertmanager
-sudo chown -R 10001 data/loki data/tempo
+true  # control run: chown commands removed
 ```
 
 Start the core stack plus the self-contained DORA pipeline (SQLite-backed):
