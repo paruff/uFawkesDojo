@@ -5,7 +5,7 @@
 **Difficulty**: Advanced (Module 13 complete required)
 **Runs against**: [uFawkesObs `v1.0.1`](https://github.com/paruff/uFawkesObs/releases/tag/v1.0.1) (Docker Compose), the same checkout as Module 13, with the DORA profile
 
-> **Run for real on 2026-11-10 against `v1.0.1` (stable), from a fresh clone.** Steps 1 to 7 and `validate.sh` (9/9) were run: the events, the PromQL in Prometheus's HTTP API, the Grafana datasources through its API, and the alert rules (loaded, then checked as `pending` or `inactive`). Grafana's browser-only clicks (building and saving the dashboard) were not exercised in a browser. See the [audit](../../../docs/ai-sdlc/compose-curriculum/audit-2026-10-06.md).
+> **Run for real on 2026-11-10 against `v1.0.1` (stable), from a fresh clone.** Steps 1 to 7 and `validate.sh` (9/9) were run: the events, the PromQL in Prometheus's HTTP API, the Grafana datasources through its API, and the alert rules (loaded, then checked as `pending` or `inactive`). Steps 2, 5 and 6 changed on 2026-12-25 (lead time, no restarts) and were re-run on `v1.0.0`, whose DORA code is the same. Grafana's browser-only clicks (building and saving the dashboard) were not exercised in a browser. See the [audit](../../../docs/ai-sdlc/compose-curriculum/audit-2026-10-06.md).
 
 ---
 
@@ -48,7 +48,9 @@ cd ~/dojo-labs/uFawkesObs
 make status
 ```
 
-**Expected** (image and port columns trimmed): nine containers up, then every health endpoint `✅`:
+**Nothing running?** Start it with `make up-dora`, then run `./scripts/wait-healthy.sh`.
+
+**Expected** (image and port columns trimmed): these nine containers up, plus `telemetry-generator` if you started with `make up` in Module 13, then every health endpoint `✅`:
 
 ```
 NAME                    SERVICE          STATUS
@@ -112,7 +114,7 @@ curl -s http://localhost:8088/health
 
 ```bash
 # dora-api serves the computed DORA metrics itself
-curl -s http://localhost:8088/metrics | grep '^dora_' | head
+curl -s http://localhost:8088/metrics | grep 'your-name/dojo-lab'
 ```
 
 **Expected**: after Module 13's test event, lines like these (no output on a stack that has computed no events yet):
@@ -133,10 +135,10 @@ Prometheus scrapes this endpoint directly.
 
 ### 2.1 Send a Successful Deployment Event
 
-Every event uses the deployment-event schema 1.0. `commit_sha` must be a full 40-character SHA; the lab makes one with `printf '%040d'`.
+Every event uses the deployment-event schema 1.0. `commit_sha` must be a full 40-character SHA; the lab makes one with `printf '%040d'`. `first_commit_at` is when the first commit of the change was made. It is optional, and lead time is computed from it: `deployed_at` minus `first_commit_at`. The lab makes a time in the past with `jq`.
 
 ```bash
-# Send a successful deployment event
+# Send a successful deployment event whose first commit is one hour old
 curl -s -w "  HTTP %{http_code}\n" -X POST http://localhost:8088/event \
   -H "Content-Type: application/json" \
   -d '{
@@ -146,6 +148,7 @@ curl -s -w "  HTTP %{http_code}\n" -X POST http://localhost:8088/event \
     "service": "test-service",
     "environment": "production",
     "commit_sha": "'"$(printf '%040d' 1401)"'",
+    "first_commit_at": "'"$(jq -nr 'now - 3600 | todate')"'",
     "deployed_at": "'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'",
     "status": "success",
     "pipeline_url": "https://example.com/ci/1401"
@@ -157,7 +160,7 @@ curl -s -w "  HTTP %{http_code}\n" -X POST http://localhost:8088/event \
 ### 2.2 Send Multiple Events
 
 ```bash
-# Send a few more events to build up data
+# Send a few more events, with first commits 2 to 6 hours old
 for i in 2 3 4 5 6; do
   curl -s -w "  HTTP %{http_code}\n" -X POST http://localhost:8088/event \
     -H "Content-Type: application/json" \
@@ -168,6 +171,7 @@ for i in 2 3 4 5 6; do
       "service": "test-service-'"$i"'",
       "environment": "production",
       "commit_sha": "'"$(printf '%040d' "$((1400 + i))")"'",
+      "first_commit_at": "'"$(jq -nr --argjson h "$i" 'now - $h * 3600 | todate')"'",
       "deployed_at": "'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'",
       "status": "success",
       "pipeline_url": "https://example.com/ci/'"$((1400 + i))"'"
@@ -229,29 +233,29 @@ curl -s -w "  HTTP %{http_code}\n" -X POST http://localhost:8088/event \
   }'
 ```
 
-### 2.5 Trigger DORA Computation
+### 2.5 See the Computed Metrics
 
-`dora-api` computes the metrics when it starts, then every `DORA_COMPUTE_INTERVAL_SECONDS` (3600 in `.env.example`). Restart it to compute now:
+`dora-api` recomputes the metrics every 15 seconds when you start it with `make up-dora`. Wait for the next round:
 
 ```bash
-cd ~/dojo-labs/uFawkesObs
-docker compose restart dora-api
-sleep 10
-curl -s http://localhost:8088/metrics | grep '^dora_'
+sleep 20
+curl -s http://localhost:8088/metrics | grep 'your-name/dojo-lab'
 ```
 
 **Expected** (after Module 13's event and the eight above; your values depend on what you have sent):
 
 ```
 dora_deployment_frequency_per_week{team_id="your-name/dojo-lab",tier="high"} 1.8666666666666667
+dora_lead_time_p50_hours{team_id="your-name/dojo-lab",tier="high"} 3.5
+dora_lead_time_p95_hours{team_id="your-name/dojo-lab"} 5.75
 dora_fdrt_p50_hours{team_id="your-name/dojo-lab",tier="elite"} 0.0
 dora_cfr_pct{team_id="your-name/dojo-lab",tier="medium"} 0.1111111111111111
 dora_rework_rate_pct{team_id="your-name/dojo-lab",tier="medium"} 0.1111111111111111
 ```
 
-One failed deployment in nine is a change failure rate of 0.111, and one user-visible rework event in nine deployments is a rework rate of 0.111. `fdrt` is failed deployment recovery time: the next successful deployment of the same repo after the failure. There is no `dora_lead_time_*` line, because these events carry no `first_commit_at` or `pr_merged_at`.
+One failed deployment in nine is a change failure rate of 0.111, and one user-visible rework event in nine deployments is a rework rate of 0.111. `fdrt` is failed deployment recovery time: the next successful deployment of the same repo after the failure. Lead time comes from the six events that carry `first_commit_at`: their first commits were one to six hours old, so the median (p50) is 3.5 hours and the p95 is 5.75.
 
-> ✅ **Checkpoint**: Events sent, dora-api restarted, `dora_` metrics served.
+> ✅ **Checkpoint**: Events sent, and all five metrics are served.
 
 ---
 
@@ -259,7 +263,7 @@ One failed deployment in nine is a change failure rate of 0.111, and one user-vi
 
 ### 3.1 Access Prometheus
 
-Open **http://localhost:9090** (Prometheus UI) and use the **Graph** tab. Prometheus scrapes `dora-api` every 15 seconds, so give it a minute after the restart in Step 2.5.
+Open **http://localhost:9090** (Prometheus UI) and use the **Graph** tab. Prometheus scrapes `dora-api` every 15 seconds, so give it a minute after Step 2.
 
 ### 3.2 Query Each DORA Metric
 
@@ -280,7 +284,7 @@ dora_lead_time_p50_hours
 dora_lead_time_p95_hours
 ```
 
-These return **nothing** on this lab's data. Lead time needs `first_commit_at` or `pr_merged_at` on the deployment event, and the events you sent carry neither. An empty result here means "no input", not "zero hours".
+The p50 is the typical change. The p95 is close to your slowest one. Only events with `first_commit_at` (or `pr_merged_at`) count, so the failed deployment, the hotfix and Module 13's event are left out. If none of your events carried either field, these queries would return nothing. That means "no input", not "zero hours".
 
 #### Change Failure Rate
 ```promql
@@ -306,7 +310,7 @@ dora_fdrt_p50_hours * 60
 dora_rework_rate_pct * 100
 ```
 
-> ✅ **Checkpoint**: Four of the five metrics return a value, and you can say why lead time does not.
+> ✅ **Checkpoint**: All five metrics return a value, and you can say which events lead time leaves out.
 
 ---
 
@@ -319,7 +323,7 @@ dora_rework_rate_pct * 100
 
 ### 4.2 Build the Executive Summary Row
 
-Create 4 stat panels in a row. Each query is the gauge from Step 3, so there is nothing to aggregate:
+Create 5 panels in a row. Each query is the gauge from Step 3, so there is nothing to aggregate:
 
 | Panel | Title | Query | Type | Thresholds |
 |-------|-------|-------|------|------------|
@@ -327,8 +331,7 @@ Create 4 stat panels in a row. Each query is the gauge from Step 3, so there is 
 | 2 | Change Failure Rate | `dora_cfr_pct * 100` (unit: percent) | Gauge | Green: <15, Yellow: <30, Red: ≥30 |
 | 3 | Recovery Time (FDRT p50, minutes) | `dora_fdrt_p50_hours * 60` | Stat | Green: <60, Yellow: <240, Red: ≥240 |
 | 4 | Rework Rate | `dora_rework_rate_pct * 100` (unit: percent) | Gauge | Green: <10, Yellow: <25, Red: ≥25 |
-
-Add a fifth panel for Lead Time (`dora_lead_time_p95_hours`) if you like. It shows "No data" until events carry `first_commit_at`; leave it there on purpose, so the dashboard says so instead of hiding the gap.
+| 5 | Lead Time (p95, hours) | `dora_lead_time_p95_hours` | Stat | Green: <24, Yellow: <168, Red: ≥168 |
 
 ### 4.3 Add Trend Panels
 
@@ -340,7 +343,7 @@ Add a time series panel for each of the same queries. Because each metric is a g
 2. Name: **"DORA Metrics - Platform Performance"**
 3. Tags: `dora`, `metrics`, `platform`
 
-> ✅ **Checkpoint**: Dashboard saved with a panel for each DORA metric that has data.
+> ✅ **Checkpoint**: Dashboard saved with a panel for each of the five DORA metrics.
 
 ---
 
@@ -367,10 +370,8 @@ for i in 1 2 3; do
   sleep 1
 done
 
-# Trigger computation
-cd ~/dojo-labs/uFawkesObs
-docker compose restart dora-api
-sleep 10
+# Wait for the next compute round
+sleep 20
 ```
 
 ### 5.2 Verify CFR Increase
@@ -378,7 +379,7 @@ sleep 10
 1. In Grafana dashboard, observe **Change Failure Rate** gauge
 2. Should show a higher CFR than before (three more failures)
 
-### 5.2 Test Deployment Rework Rate
+### 5.3 Test Deployment Rework Rate
 
 ```bash
 # A second hotfix deployment, and the rework event for it
@@ -407,13 +408,11 @@ curl -s -w "  HTTP %{http_code}\n" -X POST http://localhost:8088/event \
     "user_visible": true
   }'
 
-# Trigger computation
-cd ~/dojo-labs/uFawkesObs
-docker compose restart dora-api
-sleep 10
+# Wait for the next compute round
+sleep 20
 ```
 
-### 5.3 Verify Rework Rate
+### 5.4 Verify Rework Rate
 
 1. In Grafana, observe **Deployment Rework Rate** gauge
 2. Should show a higher Rework Rate than before
@@ -506,7 +505,7 @@ Restart Prometheus rather than reloading it: `sed -i` replaces the file, and the
 ### 6.3 Verify Alert Rules
 
 1. Open **http://localhost:9090/alerts** (Prometheus Alerts page)
-2. Verify the `dojo-dora-alerts` group appears with 5 rules. With the Step 5 events sent, `DojoChangeFailureRateHigh` and `DojoDeploymentFrequencyLow` read **pending** (the condition is true, the `for:` wait has not run out). The other three read **inactive**; lead time stays inactive because it has no data, and no data means no alert.
+2. Verify the `dojo-dora-alerts` group appears with 5 rules. With the Step 5 events sent, `DojoChangeFailureRateHigh`, `DojoDeploymentFrequencyLow` and `DojoLeadTimeHigh` read **pending** (the condition is true, the `for:` wait has not run out). The other two read **inactive**.
 3. Check **http://localhost:9093** (Alertmanager) → Alerts tab. It stays empty until a rule leaves *pending* and fires.
 
 > ✅ **Checkpoint**: DORA alert rules loaded and visible.
@@ -528,7 +527,7 @@ bash brown-belt/module-14-dora-deep-dive/lab-01/validate.sh
 [✓] uFawkesObs Stack: All 9 services healthy (8 core + DORA API)
 [✓] DORA API: API reachable at http://localhost:8088/health
 [✓] DORA Event Ingestion: Event accepted by dora-api (HTTP 201)
-[✓] DORA Metrics Query: All 5 DORA metrics queryable via PromQL
+[✓] DORA Metrics Query: DORA metrics queryable via PromQL
 [✓] Grafana DORA Dashboard: Found 2 DORA dashboard(s)
 [✓] DORA Alert Rules: Found 39 DORA alert rules
 [✓] Event Ingestion → Metrics: Event ingested and reflected in metrics
@@ -550,13 +549,17 @@ What this does not check: the 2 dashboards and 32 alert rules it finds are the o
 
 ## Clean Up
 
-```bash
-# Stop the stack and remove its volumes (the profiles matter: plain `make down` leaves it running)
-cd ~/dojo-labs/uFawkesObs
-docker compose --profile '*' down -v --remove-orphans
-```
+**Going on to Module 15? Leave the stack running.** Modules 15 and 16 use it.
 
-`make down` does not stop this stack at this version ([uFawkesObs#617](https://github.com/paruff/uFawkesObs/issues/617)).
+To take a break, stop the stack. Your events and metrics stay in `data/`:
+
+```bash
+cd ~/dojo-labs/uFawkesObs
+make down
+
+# When you come back
+make up-dora
+```
 
 ---
 
@@ -565,9 +568,10 @@ docker compose --profile '*' down -v --remove-orphans
 | Problem | Cause | Fix |
 |---------|-------|-----|
 | DORA API not responding | dora-api not running | `make up-dora` |
-| No metrics in Prometheus | dora-api has not computed since your events (it computes at start, then hourly by default) | `docker compose restart dora-api` |
+| No metrics in Prometheus | dora-api has not computed since your events. It computes every 15 seconds after `make up-dora`, but only hourly after a plain `docker compose up` | `docker compose restart dora-api` computes at once |
+| No lead time | The events carry no `first_commit_at` | Send them as in Steps 2.1 and 2.2 |
 | An event returns `HTTP 422` | It does not match schema 1.0 (a missing field, an extra field, or a short `commit_sha`) | Compare it with Step 2.1; the response body names the field |
-| Grafana dashboard empty | No data in Prometheus | Restart dora-api (Step 2.5), then check the scrape config |
+| Grafana dashboard empty | No data in Prometheus | `docker compose restart dora-api`, then check the scrape config |
 | Alert rules not loading | Syntax error | `promtool check config /etc/prometheus/prometheus.yaml` |
 
 ---
@@ -576,13 +580,13 @@ docker compose --profile '*' down -v --remove-orphans
 
 Write your answers down — the act of writing (not just thinking) strengthens retention.
 
-1. What are the 5 DORA metrics and their Elite benchmarks?
+1. What are the 5 DORA metrics?
 2. How does uFawkesObs collect deployment events?
 3. Where are the DORA metrics computed?
 4. How do you enable the DORA profile in uFawkesObs?
 5. What PromQL query gives you Deployment Frequency per day?
 
-(Suggested answers: 1 = DF/Lead Time/CFR/MTTR/Rework Rate with Elite benchmarks; 2 = POST to dora-api/event; 3 = inside `dora-api`, which aggregates events into DORA metrics and serves them on `/metrics`; 4 = `make up-dora`; 5 = `dora_deployment_frequency_per_week / 7`)
+(Suggested answers: 1 = Deployment Frequency, Lead Time, Change Failure Rate, Failed Deployment Recovery Time and Rework Rate; 2 = POST to dora-api/event; 3 = inside `dora-api`, which aggregates events into DORA metrics and serves them on `/metrics`; 4 = `make up-dora`; 5 = `dora_deployment_frequency_per_week / 7`)
 
 ---
 
@@ -601,7 +605,7 @@ You've now built a complete DORA metrics pipeline with uFawkesObs — from event
 
 ## Retrieval Check Answers
 
-1. **5 DORA metrics + Elite**: DF (multiple/day), LT (<1hr), CFR (0-15%), MTTR (<1hr), Rework Rate (lower better)
+1. **5 DORA metrics**: Deployment Frequency, Lead Time, Change Failure Rate, Failed Deployment Recovery Time, Rework Rate. For scale, the elite group in DORA's 2023 report deployed on demand, took less than a day, failed 5% of the time and recovered in under an hour
 2. **Event collection**: POST to `dora-api` at `http://localhost:8088/event` with deployment event JSON
 3. **Where metrics are computed**: in `dora-api`, from the events in SQLite, served on `/metrics`
 4. **Enable DORA**: `make up-dora` (starts the core stack plus `dora-api`)
@@ -609,4 +613,4 @@ You've now built a complete DORA metrics pipeline with uFawkesObs — from event
 
 ---
 
-➡️ **Next**: Return to [Module 14 README](../README.md), then prepare for the **Brown Belt Assessment**!
+➡️ **Next**: Return to [Module 14 README](../README.md), then continue to **Module 15: SLIs, SLOs, and Error Budgets**.

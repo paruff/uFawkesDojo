@@ -16,7 +16,7 @@ By the end of this module, you will be able to:
 - ✅ Explain the "Platform as a Product" mindset and its benefits
 - ✅ Navigate the uFawkesDevX platform (Backstage portal, Coder, Score service)
 - ✅ Scaffold a new service using a golden-path Cookiecutter template
-- ✅ Register a service in the Backstage catalog and verify it
+- ✅ Register a service with the Score service and verify it
 
 ---
 
@@ -26,7 +26,7 @@ By the end of this module, you will be able to:
 | --------- | ------ | -------------------------------------------------------- |
 | Theory    | 15 min | What is an IDP, DORA metrics, Platform as a Product      |
 | Demo      | 10 min | uFawkesDevX platform tour (video not produced)            |
-| Lab 01    | 20 min | Start uFawkesDevX, explore catalog, scaffold service     |
+| Lab 01    | 25 min | Start uFawkesDevX, explore catalog, scaffold service     |
 | Quiz      | 5 min  | 10-question knowledge check                              |
 | Reflection| 5 min  | Connect learnings to your work                           |
 

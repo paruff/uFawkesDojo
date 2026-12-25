@@ -44,7 +44,7 @@ You've mastered this module when you can:
 - Navigate the uFawkesDevX Backstage portal confidently
 - Identify which uFawkesDevX components serve which developer needs
 - Articulate the difference between "platform" and "just some scripts"
-- Scaffold a new service using a golden-path template and register it in Backstage
+- Scaffold a new service using a golden-path template and register it with the Score service
 
 ---
 
@@ -307,7 +307,7 @@ uFawkesDevX provides a complete IDP developer experience plane built on industry
 
 ### Lab Overview
 
-You'll start the uFawkesDevX platform, explore the Backstage catalog, scaffold a new service using a golden-path Cookiecutter template, and register it in Backstage.
+You'll start the uFawkesDevX platform, explore the Backstage catalog, scaffold a new service using a golden-path Cookiecutter template, and register it with the Score service.
 
 **Time Estimate**: 20 minutes
 **Difficulty**: Beginner (basic Docker knowledge required)

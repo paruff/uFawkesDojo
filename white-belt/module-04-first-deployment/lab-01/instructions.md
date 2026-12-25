@@ -51,7 +51,7 @@ make status
 - `curl` — HTTP client
 - `jq` — JSON processor
 - `git` — version control
-- `cookiecutter` — `pip install cookiecutter`
+- `cookiecutter` — `pipx install cookiecutter`
 - `docker` — runs `yq` and the app's container
 
 ---
