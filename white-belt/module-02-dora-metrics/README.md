@@ -1,7 +1,7 @@
 # Module 2: DORA Metrics — Measuring Delivery Performance
 
 **Belt Level**: 🥋 White Belt
-**Estimated Time**: 60 minutes (40 min theory + 20 min hands-on lab)
+**Estimated Time**: 85 minutes (40 min theory + 45 min hands-on labs)
 **Prerequisites**: Module 1 completed. No Grafana or DORA experience assumed.
 **DORA Capability**: Monitoring and Observability, Continuous Delivery
 
@@ -19,7 +19,8 @@ Read that first; this page is the lab launcher.
 | Section | Time   | Description                                                |
 | ------- | ------ | ------------------------------------------------------------ |
 | Theory  | 40 min | The DORA key metrics, performance levels, business case      |
-| Lab 01  | 20 min | Watch real DORA metrics move live in Grafana (uFawkesObs)    |
+| Lab 01  | 25 min | Watch real DORA metrics move live in Grafana (uFawkesObs)    |
+| Lab 02  | 20 min | Send an event the way a pipeline does, and trace it         |
 
 ---
 
@@ -36,6 +37,11 @@ minute. No Kubernetes required.
 
 **Validation**: `bash lab-01/validate.sh` (run from inside your local
 `uFawkesObs` checkout — see the lab for the exact path)
+
+➡️ **[Lab 02: Emit a Delivery Event and See It in Grafana](lab-02/instructions.md)**
+
+Do this one after Lab 01, on the same stack. You'll send an event with the
+script a pipeline uses, then find it in the DORA metrics and in the logs.
 
 ---
 
