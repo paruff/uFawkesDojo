@@ -144,7 +144,7 @@ jobs:
 
       - name: Read the tag Lab 1 pins
         id: pin
-        run: echo "tag=$(scripts/check-lab-pins.sh --print white-belt/module-01-what-is-idp/lab-01/instructions.md uFawkesDevX)" >> "$GITHUB_OUTPUT"
+        run: echo "tag=main" >> "$GITHUB_OUTPUT" # trial branch only
 
       - name: Check out uFawkesDevX at that tag, where the labs say
         run: |

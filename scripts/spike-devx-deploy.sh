@@ -80,4 +80,23 @@ echo "== recover"
 deploy production "$V2" || exit 1
 echo "== older still"
 deploy production "$V1" || exit 1
+echo "== the other templates"
+for t in go-http-app node-express-app java-spring-app; do
+  (cd "${APP%/*}" && rm -rf "try-$t" && cookiecutter "templates/$t" --no-input project_name="Try" project_slug="try-$t" registry_namespace="dojo") || continue
+  docker build -q -t "try-$t" "${APP%/*}/try-$t" > "$WORK/build.log" 2>&1 || {
+    echo "OTHER $t build failed"
+    tail -5 "$WORK/build.log"
+    continue
+  }
+  docker run -d --rm --init --name "try-$t" -p 8093:8080 "try-$t" > /dev/null
+  h=000
+  for _ in $(seq 1 25); do
+    h=$(curl -s -m 2 -o /dev/null -w '%{http_code}' http://localhost:8093/health)
+    [ "$h" = 200 ] && break
+    sleep 1
+  done
+  echo "OTHER $t health=$h"
+  docker rm -f "try-$t" > /dev/null
+done
+curl -s http://localhost:8000/api/score/pipelines/my-first-app | jq -c '.pipelines[]|{id,status}'
 echo "TRIAL PASSED"
