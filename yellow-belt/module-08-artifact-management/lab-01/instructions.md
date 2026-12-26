@@ -56,7 +56,7 @@ key stays on your machine, and nothing is sent to a public service:
 
 ```bash
 mkdir -p "$KEYS"
-export COSIGN_PASSWORD="only-for-this-lab"
+export COSIGN_PASSWORD="example-password"
 cosign generate-key-pair
 cosign signing-config create > "$KEYS/signing.json"
 ls "$KEYS"
