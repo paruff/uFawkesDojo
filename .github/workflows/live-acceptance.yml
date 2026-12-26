@@ -21,9 +21,10 @@
 # scripts the student half (scripts/run-devx-labs.sh) and runs their validate.sh.
 #
 # Yellow Belt 07 runs its pipelines with uFawkesPipe's `make ci-exec`, which needs no server:
-# one job runs every command in it (scripts/run-security-lab.sh).
+# one job runs every command in it (scripts/run-security-lab.sh). Yellow Belt 08 needs only a
+# registry, which it starts itself (scripts/run-artifact-lab.sh).
 #
-# Deliberately NOT wired here (not silently skipped): Yellow Belt 05, 06 and 08, which
+# Deliberately NOT wired here (not silently skipped): Yellow Belt 05 and 06, which
 # target uFawkesPipe and verify student artifacts (pipelines, repos). Their
 # checks cannot pass on a clean runner without scripting the whole lab flow —
 # see #73 and docs/live-checks.md.
@@ -193,6 +194,40 @@ jobs:
         if: always()
         run: echo "job-finish:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+  yellow-belt-m08-lab-01:
+    name: Yellow Belt M08 Lab 01 — One Image, From Build to Clean-up
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: job-start
+        run: |
+          echo "job-start:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "sha:${{ github.sha }}"
+          echo "workflow:${{ github.workflow }}"
+          echo "job:${{ github.job }}"
+
+      - name: Check out uFawkesDojo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out uFawkesDevX at the tag the lab pins
+        env:
+          REF: ${{ inputs.devx_ref }}
+        run: |
+          tag=$(scripts/check-lab-pins.sh --print yellow-belt/module-08-artifact-management/lab-01/instructions.md uFawkesDevX)
+          mkdir -p ~/dojo-labs
+          git clone --depth 1 --branch "${REF:-$tag}" https://github.com/uFawkes/uFawkesDevX.git ~/dojo-labs/uFawkesDevX
+
+      - name: Run the lab from start to finish
+        run: |
+          pipx install cookiecutter
+          git config --global user.name "Dojo Nightly"
+          git config --global user.email "nightly@example.com"
+          scripts/run-artifact-lab.sh
+
+      - name: job-finish
+        if: always()
+        run: echo "job-finish:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
   # White Belt 1 and 4 share one stack: uFawkesDevX at the tag Lab 1 pins.
   # The job does the labs' setup half (clone, .env, build, up), scripts the
   # student half (scripts/run-devx-labs.sh) and runs each lab's validate.sh.
@@ -282,6 +317,7 @@ jobs:
       - white-belt-m03-lab-01
       - white-belt-devx-labs
       - yellow-belt-m07-lab-01
+      - yellow-belt-m08-lab-01
     steps:
       - name: job-start
         run: |
@@ -301,6 +337,7 @@ jobs:
           WB03: ${{ needs.white-belt-m03-lab-01.result }}
           WBDX: ${{ needs.white-belt-devx-labs.result }}
           YB07: ${{ needs.yellow-belt-m07-lab-01.result }}
+          YB08: ${{ needs.yellow-belt-m08-lab-01.result }}
         run: |
           {
             echo "## Live Acceptance (Nightly)"
@@ -318,6 +355,7 @@ jobs:
             echo "| White Belt M03 Lab 01 — Let Git Run Your App | ${WB03} |"
             echo "| White Belt M01, M04 Labs — uFawkesDevX | ${WBDX} |"
             echo "| Yellow Belt M07 Lab 01 — Make Security Findings Stop the Pipeline | ${YB07} |"
+            echo "| Yellow Belt M08 Lab 01 — One Image, From Build to Clean-up | ${YB08} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: job-finish

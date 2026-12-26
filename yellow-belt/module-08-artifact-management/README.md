@@ -1,123 +1,26 @@
-# Module 8: Artifact Management with uFawkesPipe
+# Module 8: Artifact Management
 
 **Belt Level**: 🟡 Yellow Belt
-**Estimated Time**: 60 minutes of theory and quiz plus about 25 minutes of lab (estimates, not timed)
-**Prerequisites**: Module 5, 6, 7 complete, uFawkesPipe v2.0.1 running
-**DORA Capability**: Artifact Traceability, Deployment Automation, Release Management
+**Estimated Time**: about 65 minutes (5 to read, 50 for the lab, 10 for the check)
+**Prerequisites**: Modules 5 to 7. For the lab: Docker, Git, `curl`, `jq` and `cookiecutter`
+**DORA Capability**: Deployment automation, Version control
 
----
+You build an image once and follow it: signed, through staging, into production, and cleaned up
+when it's old. On the way, someone swaps it for another one.
 
-## Learning Objectives
+| Part | Time | Where |
+| --- | --- | --- |
+| Read | 5 min | [The module page](../../modules/yellow-belt/module-08-artifact-management.md), sections 1 and 2 |
+| Lab | 50 min, a guess until learners have timed it | [Lab 01: One Image, From Build to Clean-up](lab-01/instructions.md) |
+| Check | 10 min | [The module page](../../modules/yellow-belt/module-08-artifact-management.md#4-check-yourself-10-minutes), section 4 |
 
-By the end of this module, you will be able to:
-
-- ✅ Understand artifact management principles and how uFawkesPipe implements them
-- ✅ Configure artifact build, tagging, and push via `.fawkespipe.yml`
-- ✅ Configure container image scanning with Trivy
-- ✅ Know that retention policies are not implemented by v2.0.0 (the contract field is ignored)
-- ✅ Know that promotion is manual re-tagging in v2.0.0; no stage does it
-- ✅ Monitor artifact metrics using Woodpecker UI and Prometheus/Grafana
-
----
-
-## Module Structure
-
-| Section       | Time   | Description                                         |
-| ------------- | ------ | --------------------------------------------------- |
-| Theory        | 25 min | Artifact management principles, uFawkesPipe model   |
-| Build & Push  | 10 min | CNB build, tagging, registry push                   |
-| Security      | 10 min | Image scanning, vulnerability thresholds            |
-| Retention     | 5 min  | Artifact lifecycle and retention policies           |
-| Promotion     | 10 min | Artifact promotion across environments              |
-| Lab 01        | 25 min | Build → scan → push, plus the generated deploy step and what the generator ignores |
-| Quiz          | 5 min  | 10-question knowledge check                         |
-
----
-
-## Theory Summary (25 minutes)
-
-### What is Artifact Management?
-
-**Artifact Management** is the practice of centrally storing, versioning, securing, and distributing build artifacts (container images, packages, binaries) throughout the software delivery lifecycle.
-
-**Traditional (Ad-Hoc)**:
-```
-Team A: Local machine storage
-Team B: Random Docker Hub accounts
-Team C: Rebuild from source every time
-```
-
-**uFawkesPipe (Centralized)**:
-```
-Single Source of Truth (.fawkespipe.yml)
-       ↓
-Build → Scan (Trivy) → Push (Registry) → Deploy (as generated; promotion and retention are not implemented in v2.0.0)
-       ↓
-Retention Policies → Metrics & Monitoring
-```
-
-### uFawkesPipe Artifact Management Model
-
-| Concept | uFawkesPipe Implementation |
-|---------|----------------------------|
-| **Registry** | `build.image.registry` + `stages.push.registries` |
-| **Tagging** | `build.image.tags` with CI variables |
-| **Scanning** | `stages.image_scan` (Trivy) |
-| **Promotion** | `stages.deploy` with target environments |
-| **Retention** | `advanced.artifacts.retention` (days) |
-| **Artifacts** | `advanced.artifacts.paths` + `retention` |
-
-### Pipeline Stages for Artifacts
-
-| # | Stage | Artifact Action |
-|---|-------|-----------------|
-| 1 | **validate** | Initialize artifact directories |
-| 2 | **test** | Run tests, generate coverage artifacts |
-| 3 | **security** | `secrets-scan`, `vuln-scan-fs` |
-| 4 | **sast** | SAST analysis (SonarQube, Trivy, Bandit) |
-| 5 | **dependency_scan** | Dependency vulnerability scan |
-| 5 | **build** | CNB build → OCI image |
-| 6 | **image_scan** | Trivy container image scan |
-| 7 | **push** | Push to configured registries |
-| 8 | **deploy** | Promote to target environment |
-| 9 | **publish** | Upload findings to DefectDojo |
-
----
-
-## Lab
-
-➡️ **[Lab 01: Artifact Lifecycle with uFawkesPipe](lab-01/instructions.md)**
-
-This lab walks you through:
-1. Building an image in the pipeline and pushing it to a local registry
-2. Watching the `image_scan` (Trivy) gate stop the push
-3. Reading what the registry actually holds after a push
-4. Seeing the generated `deploy` step fail, and fixing it by hand
-5. Checking which contract fields (retention, promotion, signing, `kubernetes`) the generator ignores
-
-**Runs against**: uFawkesPipe v2.0.1 (Docker Compose), last run for real on 2026-11-21 with a local registry. The lab covers build, image scan, push and the generated deploy step; v2.0.0 does not implement retention, promotion, signing or the `kubernetes` section (see the lab's Scope note).
-
-**Prerequisites**: Module 7 completed, uFawkesPipe running
+**Runs against**: [uFawkesDevX v1.5.0](https://github.com/uFawkes/uFawkesDevX/releases/tag/v1.5.0), for its app template. The registry runs on your machine
 
 **Validation**: `bash yellow-belt/module-08-artifact-management/lab-01/validate.sh`
 
----
+**You've mastered it when** the lab's check passes and you score 80% or more on the questions.
 
-## Success Criteria
+**Why by hand**: uFawkesPipe can't tag, sign, promote and clean up images yet.
+[Issue 292](https://github.com/uFawkes/uFawkesPipe/issues/292) tracks it.
 
-You have mastered this module when you can:
-
-- Explain artifact management principles and how uFawkesPipe implements them
-- Configure artifact build, tagging, and push via `.fawkespipe.yml`
-- Configure container image scanning with Trivy
-- Know which artifact features v2.0.0 does not implement (retention)
-- Promote artifacts by re-tagging by hand (no stage does it)
-- Monitor artifact metrics using Woodpecker UI and Prometheus/Grafana
-
----
-
-## Next Steps
-
-After completing this module, proceed to:
-
-➡️ **Yellow Belt Assessment** — Deploy 2 additional applications, written exam, troubleshooting scenario
+➡️ **Next**: Green Belt, [Module 9](../../modules/green-belt/module-09-gitops-argocd.md). A Yellow Belt assessment is not built yet

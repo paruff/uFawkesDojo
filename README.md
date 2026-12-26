@@ -36,7 +36,7 @@ Each module's hands-on lab is a per-lab `instructions.md`:
   [`white-belt/module-03-gitops-principles/lab-01/instructions.md`](white-belt/module-03-gitops-principles/lab-01/instructions.md)
 - **White Belt Module 4**: uFawkesDevX and uFawkesObs (Docker Compose) — release, break and recover your own app
   [`white-belt/module-04-first-deployment/lab-01/instructions.md`](white-belt/module-04-first-deployment/lab-01/instructions.md)
-- **Yellow Belt Modules 5-8**: uFawkesPipe (Docker Compose) — pipelines, golden paths, security scanning, artifacts
+- **Yellow Belt Modules 5-7**: uFawkesPipe — pipelines, golden paths, security scanning. **Module 8**: Docker and a local registry — one image from build to clean-up
   [`yellow-belt/`](yellow-belt/)
 - **Brown Belt Modules 13-16**: uFawkesObs (Docker Compose) — observability, DORA, SLOs, incidents
   [`brown-belt/`](brown-belt/)

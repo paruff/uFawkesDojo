@@ -29,7 +29,7 @@ Labs follow the suite's release order and pin a released stack tag, never
 uFawkesAI tagged `v2.0.0` on 2026-10-07 (with `fawkes-space:2.0.0`).
 **As of 2026-11-21** the stable tags the labs pin are uFawkesObs `v1.0.1`,
 uFawkesPipe `v2.0.1` and uFawkesDevX `v1.2.0`. **As of 2026-12-26** White Belt 1 and 4
-and Yellow Belt 5, 6 and 7 pin uFawkesDevX `v1.5.0`, and Yellow Belt 7 pins uFawkesPipe `v3.1.1`. Labs written ahead of a release
+and Yellow Belt 5 to 8 pin uFawkesDevX `v1.5.0`, and Yellow Belt 7 pins uFawkesPipe `v3.1.1`. Labs written ahead of a release
 are marked "not yet run for real" until they are verified against a tag that
 exists (see the audit below).
 
@@ -72,7 +72,10 @@ been run, for real").
 - `yellow-belt/module-07-security-scanning/lab-01/` — on uFawkesPipe `v3.1.1`, whose
   `make ci-exec` runs a pipeline with no server. Every command is run from start to finish on
   GitHub's Linux machines, first on 2026-12-26, then nightly.
-- `yellow-belt/module-05-ci-fundamentals/`, `module-06-golden-path/` and `module-08-artifact-management/`
+- `yellow-belt/module-08-artifact-management/lab-01/` — on Docker and a local registry, with
+  uFawkesDevX's app template. Every command is run from start to finish on GitHub's Linux
+  machines, first on 2026-12-26, then nightly.
+- `yellow-belt/module-05-ci-fundamentals/` and `module-06-golden-path/`
   (`lab-01` each) — on uFawkesPipe `v2.0.0`, run on 2026-11-20 and 2026-11-21.
   Several steps needed workarounds that the labs list; it is not a run of an
   unmodified release. They pin uFawkesDevX `v1.2.0` for the `python-flask-app` template: it
@@ -86,7 +89,7 @@ been run, for real").
   pass. It runs `validate.sh`, not the instructions' steps. A second job boots
   uFawkesDevX at the tag Lab 1 pins, scripts the student half of White Belt 1
   and 4 (`scripts/run-devx-labs.sh`) and runs their `validate.sh`. Yellow Belt
-  5, 6 and 8 are not covered: they target uFawkesPipe and verify student artifacts, so
+  5 and 6 are not covered: they target uFawkesPipe and verify student artifacts, so
   they cannot pass on a clean runner without scripting the whole lab (#73).
   A lab-commands check (`scripts/check-lab-commands.sh`, AC-008) also fails the
   nightly when a lab names a `make` target or `localhost` port its pinned tag
