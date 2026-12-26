@@ -45,14 +45,14 @@ If `~/dojo-labs/uFawkesDevX` is gone, get it back:
 
 ## Step 2: A pipeline with one security gate (5 minutes)
 
-Make an app, and keep the scan reports out of Git:
+Make an app, and keep what the tools write out of Git:
 
 ```bash
 cd ~/dojo-labs/uFawkesDevX
 cookiecutter templates/python-flask-app --no-input \
   project_name="My Secure App" project_slug="my-secure-app"
 cd my-secure-app
-echo "artifacts/" > .gitignore
+printf '%s\n' artifacts/ __pycache__/ .pytest_cache/ .ruff_cache/ > .gitignore
 ```
 
 In `.fawkespipe.yml`, replace everything from `stages:` down with this. The last three lines
@@ -261,7 +261,8 @@ echo "serious holes in the image: $(scan)"
 echo "with a fix you could take:  $(scan --ignore-unfixed)"
 ```
 
-**Expected**: two numbers. Yours will differ from other people's, and from week to week.
+**Expected**: two numbers. They change from week to week. On 2026-12-26 we got 53 and 0: many
+serious holes, all in the system the image is built on, and none that anyone could fix yet.
 
 **Think about it before you go on**: if the pipeline stopped on every one of the first number,
 what would your team do after a week? What rule would you use instead?
@@ -310,12 +311,11 @@ and it comes with the pipeline and checks around the code.
 
 ## Clean up
 
-The reports belong to the root user, because a container wrote them. This removes them the same
-way, then the rest:
+Containers wrote some of the files, so on Linux they belong to the root user. This removes the
+app the same way:
 
 ```bash
-docker run --rm -v "$APP:/app" busybox:1.36.1 rm -rf /app/artifacts
-rm -rf ~/dojo-labs/uFawkesDevX/my-secure-app
+docker run --rm -v ~/dojo-labs/uFawkesDevX:/labs busybox:1.36.1 rm -rf /labs/my-secure-app
 docker image rm my-secure-app:lab
 ```
 
