@@ -192,6 +192,9 @@ docker pull -q "$IMAGE@$(digest production)"
 went, because somebody had moved it to another image. `deploy.sh` had marked the right image as
 `production`, and the script keeps what's marked.
 
+The registry hardly got smaller. Your versions share everything but one small file, so there was
+little to free. Images that change more, such as with new libraries, take up more.
+
 ---
 
 ## Step 7: On your own (10 minutes)
