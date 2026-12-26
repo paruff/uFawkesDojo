@@ -1,857 +1,234 @@
-# Module 7: Security Scanning & Quality Gates with uFawkesPipe
+# Module 7: Security Scanning and Quality Gates
 
 **Belt Level**: 🟡 Yellow Belt
-**Duration**: 60 minutes
-**Prerequisites**: Module 5 & 6 complete, uFawkesPipe v2.0.1 running (`git clone --branch v2.0.1 https://github.com/paruff/uFawkesPipe.git`)
-
-> **Ports and profiles on v2.0.0.** SonarQube is at `http://localhost:9001`, not 9000. DefectDojo is not part of `make up`; start it with `make up-security` (the `security` compose profile), and its UI is then at `http://localhost:8080`. `dependency_scan.fail_on` and `suppressions` are not implemented by the generator (`docs/pipeline-contract.md`); a finding fails the step through the scanner's exit code, and `tools` takes `[trivy]` or `[osv-scanner]`.
-**DORA Capabilities**: Shift Left on Security (CD6), Security & Compliance Automation
+**Duration**: about 65 minutes: 5 to read, 50 for the lab, 10 for the check
+**Prerequisites**: Modules 5 and 6
+**DORA Capability**: Pervasive security
 
 ---
 
-> **Correction (2026-11-20).** Running Lab 01 against uFawkesPipe v2.0.0 showed that the generator has no `secrets-scan`, `vuln-scan-fs` or `vuln-scan-image` stages and no Gitleaks step: the stages are `sast`, `dependency_scan`, `image_scan`, `dast` and `defectdojo`. A finding fails a scan step through the tool's exit code, and Trivy's filesystem scan also catches secrets. The lab ran `dependency_scan`, `sast` (SonarQube only; the quality-gate step loops forever on a wrong endpoint, and the step image has no Trivy or Bandit) and `build` plus `image_scan`, with workarounds. Bandit (via the lint command), ZAP DAST and the DefectDojo upload were also run, each with workarounds. The detailed sections below were not rewritten and still describe intended behaviour in places. The theory sections have not been rewritten yet.
+## 1. What you'll be able to do
 
-## 1. Learning Objectives (3 minutes)
+By the end you can:
 
-### What You'll Learn
+- add a security gate to a pipeline, and show that it stops a bad change
+- find out why a scan stopped the pipeline, from its report
+- choose between three answers to a finding: upgrade, replace, or accept with a reason
+- explain why a leaked key isn't fixed by deleting it
+- say what a clean scan does and doesn't tell you
 
-By the end of this module, you will be able to:
-
-- ✅ Understand "Shift Left on Security" principles and how uFawkesPipe implements them
-- ✅ Implement Static Application Security Testing (SAST) with SonarQube + Trivy + Bandit
-- ✅ Scan container images for vulnerabilities with Trivy
-- ✅ Detect secrets and sensitive data with Gitleaks
-- ✅ Perform dependency scanning with Trivy and OSV-Scanner
-- ✅ Configure quality gates that enforce security standards
-- ✅ Integrate security findings with DefectDojo
-- ✅ Configure Dynamic Application Security Testing (DAST) with OWASP ZAP
-
-### Why It Matters
-
-**The Problem: Shift Right Security**
-
-```
-Traditional workflow (Shift Right):
-Develop → Build → Test → Deploy → [SECURITY SCAN] → Production
-                                    ↑
-                              Find issues AFTER deployment
-                              Expensive to fix
-                              Delays release
-```
-
-**The Solution: Shift Left on Security**
-
-```
-uFawkesPipe Security-First Pipeline (Shift Left):
-[SECURITY SCAN] → Develop → [SECURITY SCAN] → Build → [SECURITY SCAN] → Deploy
-     ↑                           ↑                        ↑
-  IDE plugins              CI/CD Pipeline            Pre-deploy check
- Immediate feedback       Fast feedback (5 min)       Pre-deploy check
-```
-
-**Cost of Finding Bugs by Stage**
-
-| Stage          | Cost to Fix | Time to Fix | Impact                             |
-| -------------- | ----------- | ----------- | ---------------------------------- |
-| **IDE/Dev**    | $1          | Minutes     | None                               |
-| **CI/CD**      | $10         | Hours       | Blocks build                       |
-| **QA/Test**    | $100        | Days        | Delays release                     |
-| **Production** | $1,000+     | Weeks       | Customer impact, reputation damage |
-
-**10x-100x cheaper to catch early!**
-
-### Success Criteria
-
-You've mastered this module when you can:
-
-- Explain Shift Left principles and how uFawkesPipe implements them
-- Configure SAST with SonarQube, Trivy, and Bandit
-- Configure container image scanning with Trivy
-- Configure secret detection with Gitleaks
-- Configure dependency scanning with Trivy/OSV-Scanner
-- Configure quality gates with SonarQube
-- Integrate findings with DefectDojo
-- Configure DAST with OWASP ZAP
+You've mastered this module when the lab's check passes and you score 80% or more on the
+questions below.
 
 ---
 
-## 2. Theory & Concepts (25 minutes)
+## 2. Read this first (5 minutes)
 
-### 📺 Video: Shift Left Security with uFawkesPipe (10 minutes) — *not produced yet*
+### A gate, and what each scan can see
 
-> **[VIDEO PLACEHOLDER]** > **Script Summary** *(video not produced)*:
->
-> - Opening: Show the cost of finding bugs at each stage
-> - Shift Left definition: Move security earlier in the pipeline
-> - uFawkesPipe tour: Security stages (secrets-scan → vuln-scan-fs → vuln-scan-image)
-> - Demo: Configure SAST, dependency scan, image scan in `.fawkespipe.yml`
-> - Show DefectDojo integration for centralized findings
-> - Show DAST configuration for running applications
-> - Closing: "Security built into every pipeline, not bolted on"
+A **scan** looks for problems. A **gate** is a scan that can stop a change. Without the second
+part, a scan is a report that somebody has to remember to read.
 
-### Shift Left on Security
+No scan sees everything. Each one looks at a different part of what you ship:
 
-**Traditional Security (Shift Right)**:
-
-```
-Develop → Build → Test → Deploy → [SECURITY SCAN] → Production
-                                    ↑
-                              Find issues AFTER deployment
-                              Expensive to fix
-                              Delays release
+```text
+  your code        libraries        passwords        the image        the running app
+      │                │                │                │                   │
+   Bandit            Trivy            Trivy            Trivy            OWASP ZAP
+      └───────── in the lab's pipeline ─────────┘       by hand          not in this lab
 ```
 
-**Problems**:
-- Security as afterthought
-- Issues found late, expensive to fix
-- Security team bottleneck
-- Slow feedback (days/weeks)
+| Scan | Finds | Misses |
+| --- | --- | --- |
+| **Libraries** | Known holes in the versions you use | Holes nobody has published yet |
+| **Passwords and keys** | Text that looks like a key | A password that looks like a word |
+| **Your code** | Patterns that are often risky | Whether a visitor may see someone else's data |
+| **The image** | Known holes in everything it's built on | The same as for libraries |
+| **The running app** | Weak settings that can be seen from outside | Pages it can't reach |
 
-**Shift Left with uFawkesPipe**:
+### Three answers to a finding
 
-```
-uFawkesPipe Security-First Pipeline:
-[SECRETS SCAN] → [SAST/DEPENDENCY SCAN] → [BUILD] → [IMAGE SCAN] → [DAST] → Deploy
-     ↑                    ↑                    ↑                ↑
-  Pre-commit           CI Pipeline         CI Pipeline      Staging
-```
+| Finding | Usual answer | Why |
+| --- | --- | --- |
+| A library with a known hole | **Upgrade** | A newer version doesn't have it |
+| A leaked key | **Replace it, and switch the old one off** | Deleting it leaves it in Git's history, and someone may have copied it |
+| Something that can't hurt you where the app runs | **Accept it, with a reason** | The next reader has to be able to tell a decision from a shortcut |
 
-**Benefits**:
-- ✅ Catch issues early (cheaper to fix)
-- ✅ Developer ownership of security
-- ✅ Automated enforcement
-- ✅ Faster feedback loops
-- ✅ Reduced security team bottleneck
+### A gate that always says no gets switched off
 
-### uFawkesPipe Security Architecture
+A scan can report hundreds of things, and most of them may not matter to you. In a [study with
+20 developers](https://research.google/pubs/why-dont-software-developers-use-static-analysis-tools-to-find-bugs/),
+all of them found such tools useful. False alarms, and the way warnings are shown, put them off
+using them. So decide what stops a change, for example serious holes that have a fix, and what
+only goes on a list.
 
-uFawkesPipe implements security as **first-class pipeline stages** in the standard pipeline:
+### What the research says, and doesn't
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                    uFawkesPipe Security Pipeline                            │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐                 │
-│  │   validate   │───▶│     test     │───▶│   security   │                 │
-│  │  (lint-yaml, │    │(unit, integ, │    │(secrets-scan,│                 │
-│  │   lint-shell)│    │ contract)    │    │vuln-scan-fs, │                 │
-│  └──────────────┘    │ contract)    │    │vuln-scan-img)│                 │
-│         │            └──────────────┘    └──────┬───────┘                 │
-│         │                                       │                           │
-│         ▼                                       ▼                           │
-│  ┌──────────────────────────────────────────────────────────────┐         │
-│  │                    build (CNB)                                │         │
-│  └──────────────────────────────────────────────────────────────┘         │
-│         │                                                               │
-│         ▼                                                               │
-│  ┌──────────────────────────────────────────────────────────────┐         │
-│  │              publish (DefectDojo upload)                      │         │
-│  └──────────────────────────────────────────────────────────────┘         │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+- **"A bug costs 100 times more in production" isn't a law.** You'll see that claim with neat
+  prices for each stage. A [study of 171 software
+  projects](https://arxiv.org/abs/1609.04886) looked for it and found no evidence that problems
+  found later are always harder to fix.
+- **Scan early for simpler reasons.** The change is small, its author still remembers it, and
+  nobody depends on it yet.
+- **Leaked keys tend to stay leaked.** A [2019 study of public GitHub
+  repositories](https://ndss-symposium.org/wp-content/uploads/2019/02/ndss2019_04B-3_Meli_paper.pdf)
+  found that 81% of the keys it detected were still there about two weeks later.
+- **Teams that deliver well report less time on security fixes.** In DORA's 2016 survey, high
+  performers spent [50% less time](https://dora.dev/capabilities/pervasive-security/) on them
+  than low performers. That's an older survey, and it shows what goes together, not what causes
+  what.
 
-### Security Stages in uFawkesPipe
+### What this lab leaves out
 
-| Stage | Purpose | Tools | Trigger |
-|-------|---------|-------|---------|
-| **secrets-scan** | Secret/credential detection | Gitleaks | Every push |
-| **vuln-scan-fs** | Filesystem vulnerability scan | Trivy | Every push |
-| **vuln-scan-image** | Container image scan | Trivy | Main branch only |
-| **sast** | Static Application Security Testing | SonarQube, Trivy, Bandit | Every push |
-| **dependency_scan** | Dependency vulnerability scan | Trivy / OSV-Scanner | Every push |
-| **image_scan** | Container image scan | Trivy | Main branch only |
-| **dast** | Dynamic App Security Testing | OWASP ZAP | Manual/Staging |
-| **defectdojo** | Findings aggregation | DefectDojo API | Main branch only |
+uFawkesPipe can also run SonarQube, scan a running app with OWASP ZAP, and collect findings in
+DefectDojo. They need a lot of memory and set-up, and they'd teach the same three answers. Its
+[pipeline contract](https://github.com/uFawkes/uFawkesPipe/blob/v3.1.1/docs/pipeline-contract.md)
+says how to switch them on.
 
 ---
 
-## 3. SAST — Static Application Security Testing (10 minutes)
+## 3. Do the lab (50 minutes)
 
-### What is SAST?
+➡️ **[Lab 01: Make Security Findings Stop the Pipeline](../../yellow-belt/module-07-security-scanning/lab-01/instructions.md)**
 
-**Static Application Security Testing (SAST)** analyzes source code without executing it to find security vulnerabilities, code quality issues, and technical debt.
-
-**Detects**:
-- Security vulnerabilities (SQL injection, XSS, path traversal)
-- Code quality issues (dead code, duplicates, complexity)
-- Security hotspots (crypto usage, hardcoded credentials)
-- Technical debt and maintainability issues
-- Code coverage gaps
-
-### uFawkesPipe SAST Implementation
-
-uFawkesPipe's `sast` stage runs multiple scanners in parallel:
-
-```yaml
-stages:
-  sast:
-    enabled: true
-    sonarqube:
-      enabled: true
-      projectKey: my-app
-      sources: src/
-      exclusions: "**/test/**,**/tests/**"
-      qualityGate: true
-    trivy:
-      enabled: true
-      severity: HIGH,CRITICAL
-    bandit:
-      enabled: true
-      severity: MEDIUM
-      confidence: MEDIUM
-```
-
-### SAST Tools in uFawkesPipe
-
-| Tool | Purpose | Language Support |
-|------|---------|------------------|
-| **SonarQube** | Code quality + security analysis | 30+ languages |
-| **Trivy (fs)** | Filesystem vulnerability scan | All (via filesystem) |
-| **Bandit** | Python security linting | Python |
-| **SpotBugs** | Java static analysis | Java |
-| **golangci-lint** | Go static analysis | Go |
-| **ESLint/TSLint** | JS/TS static analysis | JavaScript/TypeScript |
-
-### SonarQube Quality Gates
-
-SonarQube quality gates enforce standards before code progresses:
-
-```yaml
-sast:
-  sonarqube:
-    enabled: true
-    projectKey: my-app
-    sources: src/
-    exclusions: "**/test/**,**/tests/**"
-    qualityGate: true  # Wait for quality gate result
-```
-
-**Recommended Quality Gate Conditions**:
-
-| Condition | Threshold | Scope |
-|-----------|-----------|-------|
-| Coverage | > 80% | New code |
-| Duplicated Lines | < 3% | New code |
-| Maintainability Rating | ≥ A | New code |
-| Reliability Rating | ≥ A | New code |
-| Security Rating | ≥ A | New code |
-| Security Hotspots Reviewed | 100% | New code |
-| New Critical Issues | 0 | New code |
-| New High Issues | 0 | New code |
-
-### Bandit for Python
-
-Bandit finds common security issues in Python code:
-
-```yaml
-sast:
-  bandit:
-    enabled: true
-    severity: MEDIUM
-    confidence: MEDIUM
-```
-
-**Common Bandit Findings**:
-- Hardcoded passwords/secrets
-- SQL injection vulnerabilities
-- Use of insecure functions (eval, pickle)
-- Insecure crypto (MD5, SHA1)
-- Shell injection vulnerabilities
+The pipeline runs on your own machine. You need no server and no GitHub account, and the key
+you plant never leaves your laptop.
 
 ---
 
-## 4. Dependency Scanning (5 minutes)
+## 4. Check yourself (10 minutes)
 
-### What is Dependency Scanning?
+Answer without looking back. 80% is 7 of the 8. If you miss one, the note under it says
+where to look. Then you can try that part of the lab again with a finding of your own.
 
-Scans application dependencies (libraries, packages) for known vulnerabilities (CVEs).
-
-### uFawkesPipe Dependency Scan
-
-```yaml
-stages:
-  dependency_scan:
-    enabled: true
-    tools:
-      - trivy
-```
-
-**Tools Available**:
-- **Trivy** (default): Scans lockfiles, package manifests for CVEs
-- **OSV-Scanner** (optional): CVEs + license allowlist
-
-**OSV-Scanner Example** (for license compliance):
-
-```yaml
-dependency_scan:
-  enabled: true
-  tools:
-    - osv-scanner
-  licenses:
-    - MIT
-    - Apache-2.0
-```
-
-### Output Reports
-
-Both tools write machine-readable reports to `artifacts/security/`:
-- **Trivy**: `trivy-repo.json` → DefectDojo `Trivy Scan`
-- **OSV-Scanner**: `osv.json` → DefectDojo `OSV Scan`
-
----
-
-## 5. Container Image Scanning (5 minutes)
-
-### What is Image Scanning?
-
-Scans the built container image for vulnerabilities in base image, installed packages, and application dependencies.
-
-### uFawkesPipe Image Scan
-
-```yaml
-stages:
-  image_scan:
-    enabled: true
-    tools:
-      - trivy
-    severity: HIGH,CRITICAL
-    fail_on: CRITICAL
-```
-
-**Key Features**:
-- Runs only on `main` branch (configured in pipeline)
-- Scans base image, installed packages, application layer
-- Fails build on CRITICAL vulnerabilities
-- Generates `trivy-image.json` for DefectDojo
-
-### Trivy Severity Levels
-
-| Severity | CVSS Score | Action |
-|----------|------------|--------|
-| **CRITICAL** | 9.0-10.0 | Block deployment immediately |
-| **HIGH** | 7.0-8.9 | Fix within 7 days |
-| **MEDIUM** | 4.0-6.9 | Fix within 30 days |
-| **LOW** | 0.1-3.9 | Fix when convenient |
-
----
-
-## 6. Secret Detection (5 minutes)
-
-### What is Secret Detection?
-
-Scans codebase for hardcoded secrets, API keys, passwords, tokens, and other sensitive data.
-
-### uFawkesPipe Secret Detection
-
-```yaml
-stages:
-  security:
-    # secrets-scan is part of security stage
-    # runs Gitleaks on every push
-```
-
-**Gitleaks** is the secret detection tool:
-- Scans all files for secrets, API keys, credentials
-- Configured via `.gitleaks.toml` with allowlist for test fixtures
-- Runs in pre-commit, Woodpecker CI, and GitHub Actions
-- **Hard gate**: Any detected secret fails the pipeline immediately
-
-**Configuration** (`.gitleaks.toml`):
-```toml
-[allowlist]
-description = "Test fixtures and placeholders"
-paths = [
-  "(?i)test",
-  "(?i)fixture",
-  "(?i)mock"
-]
-regexes = [
-  "test.*secret",
-  "placeholder",
-  "example"
-]
-```
-
----
-
-## 7. Container Security & DAST (5 minutes)
-
-### Dynamic Application Security Testing (DAST)
-
-DAST actively scans a running application for vulnerabilities.
-
-```yaml
-stages:
-  dast:
-    enabled: false  # Enable for staging environments
-    tool: zap
-    target_url: http://my-app:8000
-    rules: "Default Policy"
-    fail_on: HIGH
-    timeout: 300
-```
-
-**Requirements**:
-- Application must be running and accessible
-- Typically runs in staging/integration environment
-- Runs after deployment to staging
-
-**OWASP ZAP** is the default DAST tool:
-- Active scanning against running endpoints
-- Finds runtime vulnerabilities (XSS, SQLi, auth bypass)
-- Configurable policies and rules
-
----
-
-## 8. DefectDojo Integration (5 minutes)
-
-### What is DefectDojo?
-
-DefectDojo is a security findings management platform that aggregates findings from multiple scanners into a centralized dashboard.
-
-### uFawkesPipe DefectDojo Integration
-
-```yaml
-stages:
-  defectdojo:
-    enabled: true
-    url: http://defectdojo:8080
-    engagement_name: CI-Engagement
-```
-
-**Requires Woodpecker secret**: `defectdojo_api_token`
-
-### Report Mapping
-
-| Report | Produced by | DefectDojo `scan_type` |
-|--------|-------------|------------------------|
-| `trivy-repo.json` | `dependency_scan` (trivy) | `Trivy Scan` |
-| `trivy-image.json` | `image_scan` | `Trivy Scan` |
-| `bandit.json` | `sast` (bandit) | `Bandit Scan` |
-| `zap-baseline.xml` | `dast` | `ZAP Scan` |
-| `zap-api.xml` | `dast` | `ZAP Scan` |
-| `osv.json` | `dependency_scan` (osv-scanner) | `OSV Scan` |
-
-**Key Features**:
-- Each report uploaded independently
-- Non-blocking — upload failure doesn't fail build
-- Runs only on `push` to `main`
-
----
-
-## 9. Quality Gates (5 minutes)
-
-### Quality Gate Philosophy
-
-> **"Quality gates should prevent bad code from progressing, not punish developers"**
-
-### uFawkesPipe Quality Gates
-
-Quality gates are enforced at multiple points:
-
-1. **Gitleaks** (Hard gate) — Fails pipeline on any secret
-2. **SonarQube Quality Gate** — Blocks on quality gate failure
-3. **Trivy Severity Thresholds** — Fails on CRITICAL/HIGH findings
-4. **Coverage Threshold** — Fails if coverage below threshold
-
-### Configuring Quality Gates in `.fawkespipe.yml`
-
-```yaml
-stages:
-  sast:
-    sonarqube:
-      qualityGate: true  # Wait for SonarQube quality gate
-    trivy:
-      severity: HIGH,CRITICAL
-  test:
-    coverage:
-      threshold: 80
-  image_scan:
-    fail_on: CRITICAL
-  dependency_scan:
-```
-
-### Quality Gate Levels
-
-| Stage | Gate | Action on Failure |
-|-------|------|-------------------|
-| **Development (PR)** | New code only | Block merge |
-| **CI/CD (Main)** | New + overall | Block deployment |
-| **Production** | All + manual approval | Manual approval required |
-
----
-
-## 10. Complete Security Configuration Example
-
-Here's a complete security-focused `.fawkespipe.yml`:
-
-```yaml
-app:
-  name: secure-app
-  type: service
-  language: python
-  version: 1.0.0
-
-build:
-  builder: cnb
-  cnb:
-    builder: paketobuildpacks/builder:base
-    env:
-      BP_CPYTHON_VERSION: "3.11"
-  image:
-    registry: docker.io
-    namespace: myorg
-    name: secure-app
-    tags:
-      - "${GIT_COMMIT_SHORT}"
-      - "latest"
-
-stages:
-  lint:
-    enabled: true
-    commands:
-      - language: python
-        cmd: ruff check src/ && black --check src/
-    dockerfile:
-      enabled: true
-
-  test:
-    enabled: true
-    commands:
-      - language: python
-        cmd: pytest tests/ --cov=src --cov-report=xml
-    coverage:
-      enabled: true
-      threshold: 80
-      report: coverage.xml
-
-  sast:
-    enabled: true
-    sonarqube:
-      enabled: true
-      projectKey: secure-app
-      sources: src/
-      qualityGate: true
-    trivy:
-      enabled: true
-      severity: HIGH,CRITICAL
-    bandit:
-      enabled: true
-      severity: MEDIUM
-
-  dependency_scan:
-    enabled: true
-    tools:
-      - trivy
-
-  build:
-    enabled: true
-
-  image_scan:
-    enabled: true
-    severity: CRITICAL
-    fail_on: CRITICAL
-
-  dast:
-    enabled: false  # Enable for staging
-    tool: zap
-    target_url: http://staging-app:8000
-
-  defectdojo:
-    enabled: true
-    url: http://defectdojo:8080
-    engagement_name: CI-Engagement
-
-  push:
-    enabled: true
-    registries:
-      - docker.io
-
-advanced:
-  timeout: 30
-  parallel:
-    enabled: true
-  workspace:
-    cleanup: true
-```
-
----
-
-## 11. Hands-On Lab (15 minutes)
-
-### Lab Overview
-
-You'll configure a complete security pipeline in uFawkesPipe:
-1. Explore security stages in Woodpecker
-2. Configure SAST with SonarQube + Trivy + Bandit
-3. Configure dependency and image scanning
-4. Enable secret detection with Gitleaks
-5. Integrate with DefectDojo
-6. Practice quality gate enforcement
-
-**Time Estimate**: 15 minutes
-**Difficulty**: Intermediate (Modules 5-6 complete)
-**Auto-Graded**: Yes
-**Points**: 100
-
-➡️ **[Lab 01: Security Scanning with uFawkesPipe](yellow-belt/module-07-security-scanning/lab-01/instructions.md)**
-
-This lab walks you through configuring all security stages, running a pipeline, and examining findings in DefectDojo.
-
-**Validation**: `bash yellow-belt/module-07-security-scanning/lab-01/validate.sh`
-
----
-
-## 12. Knowledge Check (5 minutes)
-
-### Quiz: Security Scanning with uFawkesPipe
-
-**Instructions**: Answer all 10 questions. You need 8/10 (80%) to pass. Unlimited attempts allowed.
+### Questions
 
 #### Question 1
 
-**What does "Shift Left on Security" mean?**
+**What turns a scan into a gate?**
 
-- [ ] A) Move security testing to production
-- [x] B) Move security testing earlier in the development lifecycle
-- [ ] C) Move security team to the left side of the org chart
-- [ ] D) Reduce security budget
+- [ ] A) It runs every night
+- [ ] B) It writes a report
+- [x] C) A finding makes the pipeline stop
+- [ ] D) The security team reads the results
 
-**Explanation**: Shift Left means moving security testing **earlier** in the development lifecycle — from production back to development and CI/CD.
+**Explanation**: In the lab, `--exit-code 1` does that. *Missed it? Look at the `dependency-scan` step in your `.woodpecker.yml`.*
 
 ---
 
 #### Question 2
 
-**In uFawkesPipe, which stage runs secret detection?**
+**`dependency-scan` failed, and its log doesn't say why. What do you do?**
 
-- [ ] A) validate
-- [ ] B) test
-- [x] C) security (secrets-scan)
-- [ ] D) build
+- [ ] A) Run the pipeline again
+- [x] B) Read the report it wrote
+- [ ] C) Remove the newest library
+- [ ] D) Switch the scan off until someone has time
 
-**Explanation**: The **security** stage runs `secrets-scan` (Gitleaks) along with `vuln-scan-fs` and `vuln-scan-image`.
+**Explanation**: The report names the library, the hole and the version that fixes it. *Missed it? Do Step 3 again.*
 
 ---
 
 #### Question 3
 
-**Which tool provides SAST in uFawkesPipe?**
+**A report shows two holes in one library. One is fixed in 2.20.0 and the other in 2.31.0. What do you choose?**
 
-- [ ] A) Gitleaks
-- [ ] B) Woodpecker
-- [x] C) SonarQube (with Trivy and Bandit)
-- [ ] D) Portainer
+- [ ] A) 2.20.0
+- [x] B) 2.31.0 or newer
+- [ ] C) Either one
+- [ ] D) An older version, from before the holes were found
 
-**Explanation**: **SonarQube** is the primary SAST tool, augmented by Trivy filesystem scanning and Bandit for Python.
+**Explanation**: 2.20.0 still has the second hole. *Missed it? Do Step 3's "Your turn" again.*
 
 ---
 
 #### Question 4
 
-**Which uFawkesPipe stage scans container images for vulnerabilities?**
+**You pushed a real key to a public repository, and removed it a minute later. What comes first?**
 
-- [ ] A) dependency_scan
-- [ ] B) sast
-- [x] C) image_scan
-- [ ] D) dependency_scan
+- [ ] A) Rewrite the Git history
+- [ ] B) Nothing, since the file is gone
+- [x] C) Switch that key off and make a new one
+- [ ] D) Make the repository private
 
-**Explanation**: The **image_scan** stage scans built container images for vulnerabilities using Trivy.
+**Explanation**: Someone may have copied it in that minute. Only switching it off makes the copy useless. *Missed it? Do Step 4 again.*
 
 ---
 
 #### Question 5
 
-**What does `sast.sonarqube.qualityGate: true` do?**
+**Bandit stops the pipeline on code that is safe where your app runs. What's a good answer?**
 
-- [ ] A) Runs SonarQube analysis
-- [x] B) Waits for SonarQube quality gate result before continuing
-- [ ] C) Sets the quality gate threshold
-- [ ] D) Disables SonarQube
+- [ ] A) Remove Bandit
+- [ ] B) Add `# nosec` and move on
+- [x] C) Add `# nosec B104` with the reason next to it
+- [ ] D) Lower the level for all findings
 
-**Explanation**: Setting `qualityGate: true` makes the pipeline **wait for the SonarQube quality gate result** and fails if the gate fails.
-
----
-
-#### Question 6
-
-**Which tool detects hardcoded secrets in uFawkesPipe?**
-
-- [ ] A) Trivy
-- [ ] B) SonarQube
-- [x] C) Gitleaks
-- [ ] D) Bandit
-
-**Explanation**: **Gitleaks** is the secret detection tool that acts as a hard gate — any detected secret fails the pipeline immediately.
+**Explanation**: It accepts one finding, and tells the next reader why. *Missed it? Do Step 5 again.*
 
 ---
 
 #### Question 6
 
-**What does `stages.image_scan.fail_on: CRITICAL` do?**
+**A page passes what a visitor types to a shell command. Bandit reports it. Which answer fits?**
 
-- [ ] A) Scans only CRITICAL vulnerabilities
-- [ ] B) Ignores CRITICAL vulnerabilities
-- [x] C) Fails the build if CRITICAL vulnerabilities found
-- [ ] D) Reports only CRITICAL vulnerabilities
+- [ ] A) Accept it, because the page is only for colleagues
+- [ ] B) Upgrade Bandit
+- [x] C) Change the code so that no shell reads what the visitor typed
+- [ ] D) Move the page to another file
 
-**Explanation**: `fail_on: CRITICAL` sets the severity threshold — the build **fails** if any CRITICAL vulnerabilities are found in the container image.
+**Explanation**: A visitor could add a command of their own. This one can hurt you, so you fix it. *Missed it? Do Step 6 again.*
 
 ---
 
 #### Question 7
 
-**How does uFawkesPipe integrate with DefectDojo?**
+**An image scan reports 200 holes in the system your image is built on, and 12 of them have a fix. Which rule is the most useful gate?**
 
-- [ ] A) Manual upload via UI
-- [x] B) Automatic upload via API after security stages
-- [ ] C) Email reports to DefectDojo
-- [ ] D) Manual CSV import
+- [ ] A) Stop on any finding
+- [x] B) Stop on serious findings that have a fix, and list the rest
+- [ ] C) Never stop on an image scan
+- [ ] D) Stop when there are more than last week
 
-**Explanation**: The `defectdojo` stage automatically uploads security reports (Trivy, Bandit, ZAP) to DefectDojo via API after security stages complete.
+**Explanation**: People can act on it, so they'll keep it. The rest still needs someone to look, but not on every change. *Missed it? Do Step 7 again.*
 
 ---
 
 #### Question 8
 
-**What does `stages.dependency_scan.tools: [osv-scanner]` enable?**
+**All scans pass. What do you know?**
 
-- [ ] A) Trivy filesystem scan
-- [x] B) OSV-Scanner for CVEs + license compliance
-- [ ] C) OWASP Dependency Check
-- [ ] D) SonarQube dependency analysis
+- [ ] A) The app is secure
+- [ ] B) The app has no bugs
+- [x] C) The scans found none of the problems they look for, today
+- [ ] D) Nobody has to review the code
 
-**Explanation**: OSV-Scanner provides CVE scanning **plus** license compliance checking with an allowlist.
-
----
-
-#### Question 9
-
-**What is the purpose of the `defectdojo` stage in uFawkesPipe?**
-
-- [ ] A) Run DAST scans
-- [x] B) Upload security findings to DefectDojo for centralized tracking
-- [ ] C) Run quality gates
-- [ ] D) Generate SBOM
-
-**Explanation**: The `defectdojo` stage **uploads security findings** (Trivy, Bandit, ZAP reports) to DefectDojo for centralized findings tracking and management.
+**Explanation**: Scans know published holes and common patterns, and the list grows every day. *Missed it? Read the "Misses" column again.*
 
 ---
 
-#### Question 10
+### Two questions in your own words
 
-**Which security scan runs only on the main branch in uFawkesPipe?**
+No one marks these. Writing the answer helps you remember it.
 
-- [ ] A) secrets-scan
-- [ ] B) vuln-scan-fs
-- [x] C) vuln-scan-image
-- [ ] D) sast
-
-**Explanation**: `vuln-scan-image` (container image scanning) runs **only on main branch** pushes, while other scans run on every push.
+1. A teammate says "I deleted the key, so we're fine". Explain in three sentences why you
+   aren't.
+2. Describe a finding that you'd accept, and what you'd write next to it.
 
 ---
 
-### Quiz Results
+## 5. Take it to work
 
-**Score: X / 10**
+Pick one app your team ships, and find out:
 
-- ✅ **Passed** (8+): Excellent! You understand security scanning with uFawkesPipe.
-- ❌ **Not Yet** (<8): Review the theory section and try again.
-
-**Incorrect answers?** Each question links back to the relevant section for review.
-
----
-
-## 13. Reflection & Next Steps (5 minutes)
-
-### What You Learned
-
-✅ **You now know**:
-- Shift Left Security principles and uFawkesPipe's implementation
-- How to configure SAST with SonarQube, Trivy, and Bandit
-- How to scan container images with Trivy
-- How to detect secrets with Gitleaks
-- How to scan dependencies with Trivy/OSV-Scanner
-- How to configure quality gates with SonarQube
-- How to integrate findings with DefectDojo
-- How to configure DAST with OWASP ZAP
-
-✅ **You can now**:
-- Configure a complete security pipeline in `.fawkespipe.yml`
-- Interpret security scan results
-- Enforce quality gates
-- Integrate findings with DefectDojo
-
-### How This Connects to Your Work
-
-**For Developers**:
-- Security is automated — no manual steps
-- Fast feedback on every commit
-- Security issues caught before they reach production
-
-**For Platform Engineers**:
-- Security is built into the platform, not bolted on
-- Centralized findings in DefectDojo
-- Consistent security across all teams
-
-**For Leaders**:
-- Security is automated and measurable
-- Compliance evidence in DefectDojo
-- Reduced risk and faster delivery
-
-### Reflection Questions
-
-1. **What surprised you most about security in uFawkesPipe?**
-2. **How does your current security process compare?**
-3. **What quality gate would you add for your team?**
-4. **Who on your team should go through this module?**
-
-### Preview: Module 8
-
-**Next Up: Artifact Management**
-
-In Module 8, you'll learn:
-- Artifact repositories (Harbor, Nexus, Artifactory)
-- Image promotion and signing
-- SBOM generation and management
-- Supply chain security (SLSA, in-toto)
-- Artifact retention and cleanup policies
-
-**Time**: 60 minutes
-**Prerequisites**: Module 7 complete ✅
+- Which scans run on it? Can any of them stop a change?
+- When did one last stop something? What happened next?
+- Are there findings that somebody accepted? Can you find out why?
 
 ---
 
-## Module Completion
+**Next**: [Module 8: Artifact Management](module-08-artifact-management.md), about what happens to the image after it passes.
 
-### ✅ You've Completed Module 7
+**Questions?** Ask in [Q&A](https://github.com/uFawkes/uFawkesDojo/discussions/categories/q-a), or [report a problem](https://github.com/uFawkes/uFawkesDojo/issues).
 
-**Next Steps**:
-1. ✅ Mark this module complete in your Backstage profile
-2. 📊 View your progress on the Dojo dashboard
-3. 💬 Share your completion in [Show and tell](https://github.com/paruff/uFawkesDojo/discussions/categories/show-and-tell) (optional!)
-4. ➡️ **Continue to Module 8** when ready
-
-**Time Investment**: 60 minutes
-**Skills Gained**: Security scanning, SAST, DAST, quality gates, DefectDojo integration
-**Progress**: 3 of 4 modules toward Yellow Belt (75% complete)
-
----
-
-**Questions or Issues?**
-- 💬 Ask in [GitHub Discussions](https://github.com/paruff/uFawkesDojo/discussions) ([Q&A](https://github.com/paruff/uFawkesDojo/discussions/categories/q-a))
-- 📧 Email: dojo@ufawkes.dev
-- 🐛 Report bugs: [GitHub Issues](https://github.com/paruff/fawkes/issues)
-
-**Feedback?**
-- Rate this module (takes 30 seconds)
-- Suggest improvements
-- Help us make the dojo better!
-
----
-
-**Module Author**: Fawkes Learning Team
-**Last Updated**: October 2026
-**Version**: 2.0
+**Last Updated**: December 2026
