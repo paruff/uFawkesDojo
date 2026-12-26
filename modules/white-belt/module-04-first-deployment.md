@@ -324,8 +324,8 @@ You'll deploy your first application on uFawkesDevX using a golden path template
 
 **Prerequisites**:
 - ✅ uFawkesDevX v1.0.1 running from Module 1
-- ✅ Module 3 completed (understand GitOps workflow with Score Service)
-- ✅ Your `hello-devx` and `hello-gitops` services from Modules 1-3 registered
+- ✅ Module 3 completed
+- ✅ Your `hello-devx` service from Module 1 registered
 
 When you start this lab, you'll have:
 - Backstage at http://localhost:7007

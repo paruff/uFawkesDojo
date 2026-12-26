@@ -1,725 +1,236 @@
-# Module 3: GitOps Principles with uFawkesDevX
+# Module 3: GitOps Principles
 
 **Belt Level**: 🥋 White Belt
-**Duration**: 60 minutes
-**Prerequisites**: Module 1 & 2 completed, Docker basics, uFawkesDevX v1.0.1 running
-**DORA Capabilities**: Continuous Delivery, Deployment Pipeline
+**Duration**: about 50 minutes: 5 to read, 35 for the lab, 10 for the check
+**Prerequisites**: Modules 1 and 2. For the lab: Docker with Compose, Git and curl
+**DORA Capabilities**: Version control, Deployment automation
 
 ---
 
-## 1. Learning Objectives (3 minutes)
+## 1. What you'll be able to do
 
-### What You'll Learn
+By the end you can:
 
-By the end of this module, you will be able to:
+- release a change by pushing to Git, without touching the machine it runs on
+- say what an agent does when someone changes a running system by hand
+- take a mistake back with `git revert`, and explain why the history keeps it
+- name the four GitOps principles, and point to each one in something you ran
+- say what GitOps doesn't do for you
 
-- ✅ Define GitOps and explain its four core principles (Declarative, Versioned, Pulled, Reconciled)
-- ✅ Differentiate between push-based and pull-based deployment models
-- ✅ Explain how the Score service provides GitOps-like workload validation and pipeline triggering
-- ✅ Describe how Backstage catalog serves as the source of truth for services
-- ✅ Understand how uFawkesDevX implements GitOps principles without Kubernetes/ArgoCD
-- ✅ Make a GitOps-driven service change using the Score API and Backstage Scaffolder
-
-### Why It Matters
-
-GitOps is a fundamental practice in modern platform engineering:
-
-- **Netflix** deploys 1000+ times per day using GitOps
-- **Weaveworks** reported 2x faster deployments with GitOps
-- **DORA research** shows GitOps supports improvement across all five delivery metrics
-- **90% of cloud-native teams** use or plan to use GitOps (CNCF Survey 2024)
-
-Understanding GitOps is essential for elite delivery performance — and uFawkesDevX brings these principles to your laptop via Docker Compose.
-
-### Success Criteria
-
-You've mastered this module when you can:
-
-- Explain the four GitOps principles and how uFawkesDevX implements them
-- Navigate the Backstage catalog as the source of truth
-- Register a new service via the Score API and verify it appears in Backstage
-- Use the Scaffolder to create a service and understand the pipeline trigger
-- Perform a rollback by reverting a Score workload spec
+You've mastered this module when the lab's check passes and you score 80% or more on the
+questions below.
 
 ---
 
-## 2. Theory & Concepts (20 minutes)
+## 2. Read this first (5 minutes)
 
-### 📺 Video: GitOps Principles in uFawkesDevX (8 minutes) — *not produced yet*
+### The idea
 
-> **[VIDEO PLACEHOLDER]** > **Script Summary** *(video not produced)*:
->
-> - Opening: Show the problem with manual deployments (drift, no audit trail, slow)
-> - GitOps definition: Declarative state in Git, automated reconciliation
-> - uFawkesDevX architecture: Score service validates specs, Backstage catalog is source of truth
-> - Demo: Register service via Score API → triggers pipeline → appears in Backstage
-> - Show rollback: Update spec → revert via Score API
-> - Closing: "GitOps without the cluster complexity"
+Suppose five people can change what runs on a server. On Monday one of them fixes something
+by hand. By Friday nobody can say what is running, or why. The system has **drifted** from
+what everyone believes it is.
 
-### The Traditional Way: Imperative Operations
+GitOps gives that question one answer: **what's in Git is what should be running**. An agent
+keeps the two the same.
 
-**Before GitOps**, deployments were imperative (manual commands):
-
-```bash
-# Deployment by running commands
-kubectl apply -f deployment.yaml
-kubectl set image deployment/myapp myapp=v2.0
-kubectl scale deployment/myapp --replicas=5
-helm upgrade myapp ./chart --set image.tag=v2.0
-terraform apply
+```text
+  you ──push──▶ Git ◀──asks, again and again── agent ──changes──▶ what runs
+                                                 ▲                    │
+                                                 └──── compares ◀─────┘
 ```
 
-**Problems**:
+*You push to Git. The agent asks Git what should run, compares that with what does run, and
+fixes the difference. Then it starts again.*
 
-- ❌ **No audit trail** - Who made what change, when, and why?
-- ❌ **Configuration drift** - Production differs from documented state
-- ❌ **No rollback** - Can't easily revert to previous working state
-- ❌ **Knowledge silos** - Only certain people know how to deploy
-- ❌ **Error-prone** - Manual commands = human mistakes
-- ❌ **No code review** - Infrastructure changes not peer-reviewed
+### The four principles
 
-### The uFawkesDevX Way: Declarative Workload Specs
+These come from [OpenGitOps](https://opengitops.dev/), which wrote a shared
+definition. The right column is what each one is in the lab.
 
-**With uFawkesDevX**, you declare desired state as a Score workload spec:
+| Principle | What it means | In the lab |
+| --- | --- | --- |
+| **Declarative** | You write down what should run, not the steps to get there | `compose.yaml` |
+| **Versioned and immutable** | Every version is kept, and an old one never changes | The commits in Git |
+| **Pulled automatically** | The agent fetches it. Nobody sends it | The `git fetch` in the agent |
+| **Continuously reconciled** | The agent keeps comparing and correcting | The agent's loop |
 
-```yaml
-# score.yaml - Declarative workload specification
-apiVersion: score.dev/v1b1
-metadata:
-  name: my-service
-containers:
-  my-service:
-    image: ghcr.io/myorg/my-service:latest
-    variables:
-      PORT: "8080"
-service:
-  ports:
-    www:
-      port: 8080
-      targetPort: 8080
-```
+### Push or pull
 
-**Score Service** continuously:
-1. **Validates** specs against schema when submitted
-2. **Triggers** pipeline via webhook to uFawkesPipe
-3. **Stores** spec as source of truth in Backstage catalog
-4. **Reconciles** by detecting drift between spec and deployed state
+In many teams, a pipeline logs in to the server and changes it. That is a **push**, and the
+pipeline needs a password that can change production. With a **pull**, the agent already runs
+beside the app and only has to read Git. That is one less powerful password outside. The agent
+itself still has that power, so it needs protecting too.
 
-**Benefits**:
-- ✅ **Complete audit trail** - Every spec change is a Git commit
-- ✅ **No drift** - Score service detects and reports differences
-- ✅ **Easy rollback** - Revert spec in Git → re-submit
-- ✅ **Knowledge sharing** - Backstage catalog documents everything
-- ✅ **Reliable** - Automation eliminates human error
-- ✅ **Code review** - All changes via pull requests on specs
+### What GitOps doesn't do
 
-### Four Principles of GitOps (Applied to uFawkesDevX)
+- **It doesn't check your change.** The agent ships a mistake as faithfully as a fix. You'll
+  see that. Reviews and tests come before the change reaches Git.
+- **It only corrects what it compares.** The lab's agent sees whether the app runs, and with
+  which settings. It doesn't see whether the app works well.
+- **Real tools don't all correct everything at once.** Argo CD, for example, [doesn't undo a
+  change made by hand](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/) unless
+  you switch that on.
 
-The **OpenGitOps** working group defines four core principles. Here's how uFawkesDevX implements each:
+### What the research says, and doesn't
 
-#### 1. Declarative
+- **Many cloud native teams use some of it.** In [CNCF's 2024
+  survey](https://www.cncf.io/reports/cncf-annual-survey-2024/), 77% of 689 answers said that
+  some, much or nearly all of their practices follow GitOps principles. These are people
+  close to that community, so the figure doesn't describe all software teams.
+- **Teams that do more of it report better delivery.** The [State of GitOps
+  report](https://octopus.com/publications/state-of-gitops-report) found this in 660 answers.
+  Octopus Deploy published it, and it sells deployment tools. A survey like this shows what
+  goes together. It can't show that GitOps is the cause.
+- **Version control matters beyond code.** DORA's research links [keeping everything a system
+  needs in version control](https://dora.dev/capabilities/version-control/) with continuous
+  delivery. That includes configuration, not only the app.
 
-**Definition**: System's desired state is expressed declaratively (what, not how).
-
-**uFawkesDevX Example**:
-
-```yaml
-# Declarative (Score spec) - Describe WHAT you want
-apiVersion: score.dev/v1b1
-metadata:
-  name: my-service
-containers:
-  my-service:
-    image: ghcr.io/myorg/my-service:v2.0
-    variables:
-      PORT: "8080"
-service:
-  ports:
-    www:
-      port: 8080
-      targetPort: 8080
-```
-
-**Why it matters**: Declarative is idempotent (submit multiple times = same result), easier to understand, and automation-friendly.
-
-#### 2. Versioned and Immutable
-
-**Definition**: Desired state is stored in Git, providing version history and immutability.
-
-**uFawkesDevX Implementation**:
-- Score specs stored in Backstage catalog (backed by PostgreSQL with full history)
-- Git repository for each service contains `score.yaml`
-- Every change has a commit SHA (immutable reference)
-- Full history of who changed what, when, and why
-- Rollback is just a `git revert` on the score.yaml
-
-**Example**:
-
-```bash
-# View deployment history
-git log score.yaml
-
-# See what changed
-git diff HEAD~1 score.yaml
-
-# Rollback to previous version
-git revert HEAD
-# Re-submit to Score service
-curl -X POST http://localhost:8000/api/score/specs -d @score.yaml
-```
-
-#### 3. Pulled Automatically
-
-**Definition**: Software agents automatically pull desired state from Git (not pushed).
-
-**Traditional Push Model** (CI/CD):
-
-```
-CI/CD System (Tekton/Woodpecker)
-         │
-         ↓ Push changes
-         │ (when triggered)
-         │
-    Target Environment
-```
-
-**uFawkesDevX Pull Model** (Score Service):
-
-```
-Git Repository (source of truth)
-         ↑
-         │ Poll for changes / Webhook
-         │
-    Score Service
-         │
-         ├─→ Validates spec
-         ├─→ Triggers uFawkesPipe webhook
-         └─→ Updates Backstage catalog
-```
-
-**Why Pull is Better**:
-- ✅ **More secure** - Target credentials not in CI/CD system
-- ✅ **Self-healing** - Detects and reports drift automatically
-- ✅ **Better failure handling** - Retries automatically
-- ✅ **Audit trail** - All changes go through Git (no backdoors)
-
-#### 4. Continuously Reconciled
-
-**Definition**: Software agents continuously ensure actual state matches desired state.
-
-**uFawkesDevX Reconciliation Loop**:
-
-```
-1. Score service receives spec submission
-2. Validates against score.dev/v1b1 schema
-3. Stores spec in Backstage catalog
-4. Triggers uFawkesPipe pipeline via webhook
-5. Pipeline builds, tests, deploys
-6. Score service monitors deployment status
-7. If drift detected (manual change, failure), reports in Backstage
-8. User corrects by updating spec in Git → repeat
-```
-
-**Self-Healing Example**:
-
-```bash
-# Someone manually changes deployment in target environment
-# Score service detects drift on next reconciliation
-# Backstage shows: "OutOfSync - actual state differs from spec"
-# User corrects by updating score.yaml and re-submitting
-```
-
-**Benefits**:
-- Prevents configuration drift
-- Recovers from manual mistakes automatically
-- Ensures target always matches spec
-- Reduces operational toil
+So GitOps is well worth knowing. Nobody can promise you a number for what it will do for
+your team.
 
 ---
 
-## 3. GitOps and DORA Metrics (10 minutes)
+## 3. Do the lab (35 minutes)
 
-### How GitOps Improves Deployment Frequency
+➡️ **[Lab 01: Let Git Run Your App](../../white-belt/module-03-gitops-principles/lab-01/instructions.md)**
 
-**Deployment Frequency**: How often you deploy to production
-
-**Without GitOps**:
-- Manual deployments require coordination
-- Fear of breaking production slows deploys
-- Need specific people with access
-- Result: Weekly or monthly deployments
-
-**With uFawkesDevX GitOps**:
-- Merge to main → Score API submission → automatic pipeline
-- Git PR process provides confidence
-- Any developer can submit spec (with approval)
-- Result: Multiple deployments per day
-
-**Example Flow**:
-
-```bash
-# Developer workflow
-git checkout -b feature/new-endpoint
-# Make changes to application code
-# Update score.yaml with new image tag
-git commit -m "Add new API endpoint"
-git push origin feature/new-endpoint
-# Create pull request
-# After approval and merge to main:
-# → Submit score.yaml to Score API
-# → Score triggers uFawkesPipe webhook
-# → Pipeline builds, tests, deploys
-# → Backstage catalog updated
-```
-
-### How GitOps Reduces Lead Time for Changes
-
-**Lead Time for Changes**: Time from commit to production
-
-**Without GitOps**:
-```
-Commit → Wait for CI → Manual deployment steps → Production
-         (10 min)      (30-60 min manual work)
-Total: 40-70 minutes
-```
-
-**With uFawkesDevX GitOps**:
-```
-Commit → CI builds → Submit score.yaml → Score triggers pipeline → Production
-         (10 min)    (1 min)             (2-5 min)
-Total: 13-16 minutes
-```
-
-**Key Difference**: Elimination of manual deployment steps. The Score service + uFawkesPipe handles it all.
-
-### How GitOps Lowers Change Failure Rate
-
-**Change Failure Rate**: % of deployments causing failures
-
-**Without GitOps**:
-- Manual commands prone to errors
-- No code review of infrastructure changes
-- Difficult to test changes before production
-- Configuration drift introduces unknowns
-- Result: 15-20% failure rate typical
-
-**With uFawkesDevX GitOps**:
-- Declarative specs easier to review in PR
-- Pull requests catch errors before merge
-- Can test in staging (identical Score workflow)
-- No drift means fewer surprises
-- Result: 3-5% failure rate achievable
-
-**Safety Mechanisms**:
-1. **Git History**: Every spec change reviewed and auditable
-2. **Dry Run**: Score service shows validation results before triggering
-3. **Progressive Pipeline**: uFawkesPipe stages (lint → test → build → deploy)
-4. **Automatic Rollback**: Failed deployments can be reverted via `git revert` + re-submit
-
-### How GitOps Improves Time to Restore Service
-
-**Time to Restore Service**: Time to recover from failure
-
-**Without GitOps**:
-```
-Incident detected → Find person with access → Figure out what changed →
-Run commands to fix → Hope it works
-Total: 30-60 minutes (or more)
-```
-
-**With uFawkesDevX GitOps**:
-```
-Incident detected → git revert HEAD → Submit spec → Pipeline deploys rollback
-Total: 3-5 minutes
-```
-
-**Example**:
-
-```bash
-# Quick rollback
-git log --oneline  # Find commit to revert to
-git revert abc123  # Creates new commit that undoes abc123
-git push           # CI/CD picks up revert
-
-# Re-submit rolled-back spec
-curl -X POST http://localhost:8000/api/score/specs -d @score.yaml
-# Score triggers pipeline with previous version
-# Service restored in minutes
-```
+You need Docker, Git and curl. You don't need a uFawkes stack: none of the ones White Belt
+uses has a GitOps agent, so the lab brings a small one that you can read in a minute.
 
 ---
 
-## 4. uFawkesDevX GitOps Architecture (10 minutes)
+## 4. Check yourself (10 minutes)
 
-### The Score Service as GitOps Engine
+Answer without looking back. 80% is 7 of the 8. If you miss one, the note under it says
+where to look. Then you can try that part of the lab again with a change of your own.
 
-The **Score Service** is the heart of uFawkesDevX's GitOps implementation:
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                         uFawkesDevX Stack                           │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐         │
-│  │   Git Repo   │───▶│ Score Service│───▶│ uFawkesPipe  │         │
-│  │  (score.yaml)│    │  (Validator) │    │  (Pipeline)  │         │
-│  └──────────────┘    └──────┬───────┘    └──────┬───────┘         │
-│                             │                   │                  │
-│                             ▼                   ▼                  │
-│                    ┌──────────────┐    ┌──────────────┐           │
-│                    │  Backstage   │    │  Deployed    │           │
-│                    │   Catalog    │    │  Service     │           │
-│                    │ (Source of   │    │  (Actual     │           │
-│                    │  Truth)      │    │   State)     │           │
-│                    └──────────────┘    └──────────────┘           │
-└─────────────────────────────────────────────────────────────────────┘
-```
-
-### Score Service Responsibilities
-
-| Responsibility | Description |
-|----------------|-------------|
-| **Spec Validation** | Validates `score.yaml` against `score.dev/v1b1` schema |
-| **Spec Storage** | Stores validated specs, serves via API |
-| **Pipeline Trigger** | POSTs to uFawkesPipe webhook with workload info |
-| **Catalog Sync** | Updates Backstage catalog with spec metadata |
-| **Drift Detection** | Compares spec with deployed state (future) |
-
-### Backstage Catalog as Source of Truth
-
-The **Backstage Catalog** is the single source of truth for all services:
-
-- Each registered service has a catalog entity
-- Entity metadata includes: name, owner, type, lifecycle, APIs, spec reference
-- TechDocs renders `README.md` and `score.yaml` as documentation
-- Scaffolder creates new services from templates
-- Search and discovery across all services
-
-### Golden Path Templates
-
-**Cookiecutter templates** provide pre-wired GitOps-ready services:
-
-```
-templates/python-flask-app/
-├── {{cookiecutter.project_slug}}/
-│   ├── .devcontainer/devcontainer.json
-│   ├── score.yaml                 # ← Score workload spec
-│   ├── .fawkespipe.yml            # ← uFawkesPipe CI/CD contract
-│   ├── Dockerfile
-│   ├── src/app.py
-│   ├── tests/
-│   └── README.md
-```
-
-Every scaffolded service includes:
-- **Score spec** — declares desired state
-- **Pipeline contract** — defines build/test/deploy stages
-- **Devcontainer** — consistent development environment
-- **Tests** — validates functionality
-
----
-
-## 5. Hands-On Lab (15 minutes)
-
-### Lab Overview
-
-You'll use the running uFawkesDevX stack from Module 1 to:
-1. Explore the Backstage catalog (source of truth)
-2. Register a new service via the Score API
-3. Create a service using the Backstage Scaffolder
-4. Observe the GitOps-like workflow
-5. Practice rollback by reverting a spec
-
-**Time Estimate**: 15 minutes
-**Difficulty**: Beginner (Module 1 completion required)
-**Auto-Graded**: Yes
-**Points**: 50
-
-### Lab Environment
-
-**Prerequisites**: uFawkesDevX v1.0.1 running from Module 1
-- ✅ Backstage at http://localhost:7007
-- ✅ Score Service at http://localhost:8000/api/score
-- ✅ Coder at CODER_ACCESS_URL
-- ✅ Your `hello-devx` service from Module 1 already registered
-
-➡️ **[Lab 01: GitOps Workflow with Score Service](white-belt/module-03-gitops-principles/lab-01/instructions.md)**
-
-This lab walks you through using the Score API to register services, the Backstage Scaffolder to create new services, and practicing rollback — all demonstrating GitOps principles without Kubernetes.
-
-**Validation**: `bash white-belt/module-03-gitops-principles/lab-01/validate.sh`
-
----
-
-## 6. Knowledge Check (5 minutes)
-
-### Quiz: GitOps Principles in uFawkesDevX
-
-**Instructions**: Answer all 10 questions. You need 8/10 (80%) to pass. Unlimited attempts allowed.
+### Questions
 
 #### Question 1
 
-**What are the four principles of GitOps?**
+**You edited `compose.yaml` and committed it, but the app didn't change. Why?**
 
-- [ ] A) Declarative, Versioned, Pushed, Reconciled
-- [x] B) Declarative, Versioned, Pulled, Reconciled
-- [ ] C) Imperative, Versioned, Pulled, Reconciled
-- [ ] D) Declarative, Mutable, Pulled, Reconciled
+- [ ] A) The agent only looks once a day
+- [x] B) You didn't push, and the agent reads the shared repository
+- [ ] C) You have to restart the agent after each change
+- [ ] D) The agent waits for someone to approve it
 
-**Explanation**: The four OpenGitOps principles are: **Declarative**, **Versioned and Immutable**, **Pulled Automatically**, and **Continuously Reconciled**.
+**Explanation**: Your commit was only in your own copy. *Missed it? Do Step 3 again.*
 
 ---
 
 #### Question 2
 
-**In uFawkesDevX, which component validates Score workload specs?**
+**A colleague changes a setting on the running system by hand. The agent is set to correct drift. What happens?**
 
-- [ ] A) Backstage
-- [ ] B) Coder
-- [x] C) Score Service
-- [ ] D) Plugin Manager
+- [ ] A) Their change stays until the next release
+- [ ] B) The agent copies their change into Git
+- [x] C) The agent puts the setting from Git back
+- [ ] D) The agent stops and waits
 
-**Explanation**: The **Score Service** validates `score.yaml` against the `score.dev/v1b1` schema and stores the validated spec.
+**Explanation**: The agent changes what runs, never what's in Git. To keep the fix, they'd have to put it in Git. *Missed it? Do Step 4 again.*
 
 ---
 
 #### Question 3
 
-**What is the key difference between GitOps (pull) and traditional CI/CD (push)?**
+**You push a change with a mistake in it. What does the agent do?**
 
-- [ ] A) Push is more secure
-- [x] B) Pull model doesn't require cluster credentials in CI/CD
-- [ ] C) Push model has self-healing
-- [ ] D) Pull model requires manual intervention
+- [ ] A) It refuses the change
+- [x] B) It applies the change
+- [ ] C) It goes back to the last good version
+- [ ] D) It asks you to confirm
 
-**Explanation**: In the **pull model**, the agent (Score Service) runs inside the environment and pulls from Git — no cluster credentials needed in CI/CD. This is more secure and enables self-healing.
+**Explanation**: The agent makes things match Git. Finding the mistake is the job of a review and of tests, before that. *Missed it? Do Step 5 again.*
 
 ---
 
 #### Question 4
 
-**How does GitOps improve Lead Time for Changes?**
+**What does `git revert` do to the mistake in your history?**
 
-- [ ] A) By adding more manual approval steps
-- [x] B) By eliminating manual deployment steps through automation
-- [ ] C) By requiring more code reviews
-- [ ] D) By slowing down the pipeline for safety
+- [ ] A) It removes the commit
+- [ ] B) It hides the commit from the agent
+- [x] C) It adds a new commit that undoes it, and keeps the old one
+- [ ] D) It moves the commit to another branch
 
-**Explanation**: GitOps reduces lead time by **eliminating manual steps** — merge to Git → automatic pipeline → production. Typical improvement: 40-70 min → 10-15 min.
+**Explanation**: You can still see what ran and when. *Missed it? Look at the last output of Step 5.*
 
 ---
 
 #### Question 5
 
-**In uFawkesDevX, what triggers the uFawkesPipe pipeline?**
+**Which of these is written declaratively?**
 
-- [ ] A) Backstage Scaffolder directly
-- [ ] B) Coder workspace creation
-- [x] C) Score Service webhook after spec validation
-- [ ] D) Manual curl command
+- [ ] A) "Stop the app, download version two, then start it"
+- [x] B) "Version two of the app should be running on port 8093"
+- [ ] C) "If version one runs, upgrade it"
+- [ ] D) "Run the install script again"
 
-**Explanation**: The **Score Service** validates the spec, then POSTs to the uFawkesPipe webhook URL to trigger the build/test/deploy pipeline.
+**Explanation**: It says what should be true. The others are steps. *Missed it? Read `compose.yaml` again.*
 
 ---
 
 #### Question 6
 
-**What serves as the "source of truth" in uFawkesDevX?**
+**What is the main security difference when an agent pulls, instead of a pipeline pushing?**
 
-- [ ] A) The Git repository alone
-- [ ] B) The deployed containers
-- [x] C) The Backstage Catalog (backed by Score Service specs)
-- [ ] D) The uFawkesPipe pipeline
+- [ ] A) Git no longer needs a password
+- [ ] B) Nobody can change the system any more
+- [x] C) No system outside needs the right to change production
+- [ ] D) The app is encrypted
 
-**Explanation**: The **Backstage Catalog** stores the validated Score specs and serves as the source of truth. It's the "Git" in GitOps for uFawkesDevX.
+**Explanation**: The agent runs beside the app and only reads Git. It is powerful itself, so it still needs protecting. *Missed it? Read "Push or pull".*
 
 ---
 
 #### Question 7
 
-**How do you rollback a service in uFawkesDevX GitOps?**
+**The agent says all is well, but users say the app gives wrong answers. How can both be true?**
 
-- [ ] A) `kubectl rollout undo`
-- [ ] B) Manually edit the deployed container
-- [x] C) `git revert` the score.yaml, then re-submit to Score API
-- [ ] D) Delete and recreate the service in Backstage
+- [ ] A) The agent is broken
+- [x] B) What runs matches Git, and what's in Git has a bug
+- [ ] C) Git is out of date
+- [ ] D) That can't happen with GitOps
 
-**Explanation**: Rollback is a **Git operation** — `git revert` the spec commit, then re-submit the reverted `score.yaml` to the Score API. The pipeline deploys the previous version.
+**Explanation**: Matching Git and working well are two different things. *Missed it? Read "What GitOps doesn't do".*
 
 ---
 
 #### Question 8
 
-**Which file in a golden path template declares the desired state for GitOps?**
+**A report finds that teams with more GitOps practices deliver better. What can you conclude?**
 
-- [ ] A) `.fawkespipe.yml`
-- [ ] B) `Dockerfile`
-- [x] C) `score.yaml`
-- [ ] D) `.devcontainer/devcontainer.json`
+- [ ] A) GitOps makes teams deliver better
+- [ ] B) Teams without GitOps deliver badly
+- [x] C) The two go together in that survey, and the cause is open
+- [ ] D) Your team will speed up by the same amount
 
-**Explanation**: The **`score.yaml`** is the Score workload spec (score.dev/v1b1) that declares the desired state — containers, variables, services, resources.
-
----
-
-#### Question 9
-
-**What happens when Score Service detects drift between spec and deployed state?**
-
-- [ ] A) Automatically fixes it without notification
-- [ ] B) Deletes the service
-- [x] C) Reports "OutOfSync" in Backstage catalog for user action
-- [ ] C) Ignores it until next deployment
-
-**Explanation**: Score Service reports drift in Backstage (shows "OutOfSync"). The **user** corrects by updating the spec in Git and re-submitting — this is the GitOps reconciliation loop.
+**Explanation**: Strong teams may adopt more practices of every kind. A survey can't tell which came first. *Missed it? Read "What the research says, and doesn't".*
 
 ---
 
-#### Question 10
+### Two questions in your own words
 
-**Why should Score workload specs be in Git rather than only in Backstage?**
+No one marks these. Writing the answer helps you remember it.
 
-- [ ] A) Backstage doesn't persist data
-- [x] B) Git provides version history, code review, and rollback capability
-- [ ] C) Score Service requires Git
-- [ ] D) Backstage catalog is read-only
-
-**Explanation**: **Git provides version history, code review via PRs, and rollback via `git revert`** — these are core GitOps benefits. Backstage catalog reflects the Git state.
+1. Name the four principles, and for each one say what it was in the lab.
+2. A teammate says "with GitOps we don't need tests". What do you answer, in three sentences?
 
 ---
 
-### Quiz Results
+## 5. Take it to work
 
-**Score: X / 10**
+Pick one system your team runs, and find out:
 
-- ✅ **Passed** (8+): Great job! You're ready to move to the next section.
-- ❌ **Not Yet** (<8): Review the content and try again. Focus on areas you missed.
-
-**Incorrect answers?** Each question links back to the relevant section for review.
-
----
-
-## 7. Reflection & Next Steps (5 minutes)
-
-### What You Learned
-
-Congratulations! 🎉 You've completed Module 3. Let's recap:
-
-✅ **You now understand**:
-- The four GitOps principles and how uFawkesDevX implements them
-- How Score Service validates specs and triggers pipelines
-- How Backstage catalog serves as the source of truth
-- How GitOps improves all five DORA metrics
-- The uFawkesDevX golden path template pattern
-
-✅ **You can now**:
-- Register a service via the Score API
-- Create a service using the Backstage Scaffolder
-- Verify the GitOps workflow in Backstage
-- Perform a rollback by reverting a spec
-
-### How This Connects to Your Work
-
-**For Developers**:
-- You now understand how to declare desired state instead of running commands
-- You know where to find service specs (Backstage catalog)
-- You can use golden path templates for consistent, GitOps-ready services
-
-**For Platform Engineers**:
-- You understand your role in maintaining the GitOps engine (Score service, pipelines)
-- You know how to treat developers as customers with self-service GitOps
-- You can articulate the value of the GitOps workflow to stakeholders
-
-**For Leaders**:
-- You can explain how GitOps accelerates delivery and reduces risk
-- You understand the metrics that matter (DORA, deployment frequency, MTTR)
-- You can make the case for platform investments in GitOps automation
-
-### Reflection Questions
-
-Take 2 minutes to think about:
-
-1. **What surprised you most about GitOps in uFawkesDevX?**
-
-    - Was there a concept that changed your perspective on deployments?
-
-2. **How does your current deployment workflow compare?**
-
-    - Are you using GitOps? Manual? CI/CD push? Somewhere in between?
-
-3. **What would improve your deployment experience?**
-
-    - If you could wave a magic wand, what would you change about how you deploy?
-
-4. **Who could benefit from this knowledge?**
-
-    - Think of 2-3 colleagues who should go through this module
-
-### Additional Resources
-
-**📚 Further Reading**:
-- [OpenGitOps Principles](https://opengitops.dev/) - Official GitOps principles
-- [Score Specification](https://score.dev/docs/reference/score-spec/) - Score workload spec reference
-- [Backstage Catalog](https://backstage.io/docs/features/software-catalog/) - Catalog documentation
-- [DORA Research](https://dora.dev) - Research behind DORA metrics
-
-**🎥 Videos to Watch**:
-- "What is GitOps?" by Weaveworks (10 min)
-- "GitOps with ArgoCD" by TechWorld with Nana (20 min)
-- "Score.dev Introduction" (15 min)
-
-**💬 Community**:
-- Ask questions in [GitHub Discussions](https://github.com/paruff/uFawkesDojo/discussions) ([Q&A](https://github.com/paruff/uFawkesDojo/discussions/categories/q-a))
-- Share your "aha!" moments
-- Help others who are just starting
-
-### Preview: Module 4
-
-**Next Up: Your First Deployment - End-to-End**
-
-In Module 4, you'll bring everything together:
-
-- Use Backstage Scaffolder to create a complete service
-- Configure the full CI/CD pipeline via `.fawkespipe.yml`
-- Deploy and observe the service in the target environment
-- View DORA metrics for your deployment
-- Practice the complete developer workflow
-
-**Time**: 60 minutes
-**Hands-On**: Full service lifecycle from template to production
-
-**Get Ready**: Think about a service you'd like to create. What language? What framework?
+- Where is it written down what should be running? Is it in one place?
+- Who can change it by hand, and would anyone notice?
+- If a change went wrong today, would you take it back in Git or on the machine?
 
 ---
 
-## Module Completion
+**Next**: [Module 4: Your First Deployment](module-04-first-deployment.md), where you deploy an app of your own, break it, and bring it back.
 
-### ✅ You've Completed Module 3
+**Questions?** Ask in [Q&A](https://github.com/uFawkes/uFawkesDojo/discussions/categories/q-a), or [report a problem](https://github.com/uFawkes/uFawkesDojo/issues).
 
-**Next Steps**:
-
-1. ✅ Mark this module complete in your Backstage profile
-2. 📊 View your progress on the Dojo dashboard
-3. 💬 Share your completion in [Show and tell](https://github.com/paruff/uFawkesDojo/discussions/categories/show-and-tell) (optional but encouraged!)
-4. ➡️ **Continue to Module 4** when ready
-
-**Time Investment**: 60 minutes
-**Skills Gained**: GitOps principles, Score API, Backstage Scaffolder, rollback procedures
-**Progress**: 3 of 4 modules toward White Belt (75% complete)
-
----
-
-**Questions or Issues?**
-
-- 💬 Ask in [GitHub Discussions](https://github.com/paruff/uFawkesDojo/discussions) ([Q&A](https://github.com/paruff/uFawkesDojo/discussions/categories/q-a))
-- 📧 Email: dojo@ufawkes.dev
-- 🐛 Report bugs: [GitHub Issues](https://github.com/paruff/fawkes/issues)
-
-**Feedback?**
-
-- Rate this module (takes 30 seconds)
-- Suggest improvements
-- Help us make the dojo better!
-
----
-
-**Module Author**: Fawkes Learning Team
-**Last Updated**: October 2026
-**Version**: 2.0
+**Last Updated**: December 2026

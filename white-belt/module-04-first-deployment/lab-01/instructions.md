@@ -5,7 +5,7 @@
 **Difficulty**: Beginner (Modules 1-3 complete required)
 **Runs against**: [uFawkesDevX v1.2.0](https://github.com/paruff/uFawkesDevX/releases/tag/v1.2.0) (Docker Compose)
 
-> **Run for real on 2026-11-21** against uFawkesDevX v1.2.0 (the Module 1 stack). This lab no longer uses the Backstage Scaffolder (it fails on v1.2.0, see Module 3), a Woodpecker pipeline or a Coder workspace: none of them can be driven from this stack alone. The pipeline here is the Score service's trigger record; a real build runs in uFawkesPipe (Yellow Belt).
+> **Run for real on 2026-11-21** against uFawkesDevX v1.2.0 (the Module 1 stack). This lab no longer uses the Backstage Scaffolder (it fails on v1.2.0), a Woodpecker pipeline or a Coder workspace: none of them can be driven from this stack alone. The pipeline here is the Score service's trigger record; a real build runs in uFawkesPipe (Yellow Belt).
 
 ---
 
@@ -45,7 +45,7 @@ make status
 
 **Expected**: All 5 services healthy (coder, backstage, score-service, plugin-manager, gateway)
 
-**Required**: Module 3 completed (understand GitOps workflow with Score Service)
+**Required**: Module 3 completed
 
 **Tools required** (already installed from Module 1):
 - `curl` — HTTP client

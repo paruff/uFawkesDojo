@@ -121,7 +121,7 @@ This repo adds:
 | A lab written against an unreleased or moving stack | R1 and R2. Each plan phase starts only after its stack's release. |
 | uFawkesDevX's Postgres source is unknown (uFawkesRes deprecated) | White Belt Modules 1/3/4 are blocked until paruff/uFawkesDevX#55 and AC-DEVX-01 resolve it. Nothing earlier depends on it. |
 | `content-integrity.yml` only scans `.md` files | Non-`.md` lab assets (compose overrides, scripts) still fall under R2 |
-| Forcing a Compose analog for GitOps | Green Belt is the graduation seam by design |
+| Forcing a Compose analog for GitOps | Green Belt is the graduation seam by design. Module 3 shows the principles with a script it calls a teaching tool, not as a stack feature ([plan](../gitops-loop/plan.md)) |
 
 ## Acceptance Criteria
 

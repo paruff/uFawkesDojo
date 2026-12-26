@@ -695,14 +695,12 @@ Take 2 minutes to think about:
 
 In Module 3, you'll learn:
 
-- What GitOps is and why it's transforming deployments
-- Declarative infrastructure and desired state
-- How ArgoCD implements GitOps
-- Pull-based vs. push-based deployments
-- Making your first GitOps change
+- How an agent keeps what runs the same as what's in Git
+- What happens when someone changes a running system by hand
+- How to take a mistake back with `git revert`
 
-**Time**: 60 minutes
-**Hands-On**: Make a GitOps deployment using ArgoCD
+**Time**: about 50 minutes
+**Hands-On**: Push to Git, and watch a small agent run your app
 
 **Get Ready**: Think about how your team currently deploys applications. Who has access? How is it documented? What could go wrong?
 

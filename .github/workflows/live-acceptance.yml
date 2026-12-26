@@ -14,7 +14,10 @@
 # catches stack rot in those labs; it is NOT a lab pass. Their table rows say
 # "stack-only".
 #
-# White Belt 01/03/04 run on uFawkesDevX: one job boots it at the pinned tag,
+# White Belt 03 needs no stack: one job runs every command in it
+# (scripts/run-gitops-lab.sh).
+#
+# White Belt 01/04 run on uFawkesDevX: one job boots it at the pinned tag,
 # scripts the student half (scripts/run-devx-labs.sh) and runs their validate.sh.
 #
 # Deliberately NOT wired here (not silently skipped): Yellow Belt 05-08, which
@@ -124,11 +127,36 @@ jobs:
       make_target: up-dora
       artifact_name: bb-m16-lab-01
 
-  # White Belt 1, 3 and 4 share one stack: uFawkesDevX at the tag Lab 1 pins.
+  white-belt-m03-lab-01:
+    name: White Belt M03 Lab 01 — Let Git Run Your App
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: job-start
+        run: |
+          echo "job-start:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "sha:${{ github.sha }}"
+          echo "workflow:${{ github.workflow }}"
+          echo "job:${{ github.job }}"
+
+      - name: Check out uFawkesDojo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the lab from start to finish
+        run: |
+          git config --global user.name "Dojo Nightly"
+          git config --global user.email "nightly@example.com"
+          scripts/run-gitops-lab.sh
+
+      - name: job-finish
+        if: always()
+        run: echo "job-finish:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+  # White Belt 1 and 4 share one stack: uFawkesDevX at the tag Lab 1 pins.
   # The job does the labs' setup half (clone, .env, build, up), scripts the
   # student half (scripts/run-devx-labs.sh) and runs each lab's validate.sh.
   white-belt-devx-labs:
-    name: White Belt M01, M03, M04 Labs — uFawkesDevX
+    name: White Belt M01, M04 Labs — uFawkesDevX
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -192,6 +220,7 @@ jobs:
       - brown-belt-m14-lab-01
       - brown-belt-m15-lab-01
       - brown-belt-m16-lab-01
+      - white-belt-m03-lab-01
       - white-belt-devx-labs
     steps:
       - name: job-start
@@ -209,6 +238,7 @@ jobs:
           BB14: ${{ needs.brown-belt-m14-lab-01.result }}
           BB15: ${{ needs.brown-belt-m15-lab-01.result }}
           BB16: ${{ needs.brown-belt-m16-lab-01.result }}
+          WB03: ${{ needs.white-belt-m03-lab-01.result }}
           WBDX: ${{ needs.white-belt-devx-labs.result }}
         run: |
           {
@@ -224,7 +254,8 @@ jobs:
             echo "| Brown Belt M14 Lab 01 — DORA Metrics Deep Dive | ${BB14} |"
             echo "| Brown Belt M15 Lab 01 — SLIs and SLOs (stack-only) | ${BB15} |"
             echo "| Brown Belt M16 Lab 01 — Incident Management (stack-only) | ${BB16} |"
-            echo "| White Belt M01, M03, M04 Labs — uFawkesDevX | ${WBDX} |"
+            echo "| White Belt M03 Lab 01 — Let Git Run Your App | ${WB03} |"
+            echo "| White Belt M01, M04 Labs — uFawkesDevX | ${WBDX} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: job-finish

@@ -373,14 +373,14 @@ Failed      : 0
 
 ## Clean Up
 
-**Keep your uFawkesDevX checkout: the Module 3 and 4 labs use this stack again.** Module 2
-doesn't need it, so you can stop it until then. Your registered spec is kept:
+**Keep your uFawkesDevX checkout: the Module 4 lab uses this stack again.** Modules 2 and 3
+don't need it, so you can stop it until then. Your registered spec is kept:
 
 ```bash
 cd ~/dojo-labs/uFawkesDevX
 make stop
 
-# When you start Module 3
+# When you start Module 4
 make up
 ```
 
