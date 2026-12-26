@@ -265,4 +265,4 @@ rm -rf ~/dojo-labs/uFawkesDevX/my-artifact-app ~/dojo-labs/artifact-keys
 
 ---
 
-➡️ **Next**: back to the [Module 8 README](../README.md), then the Yellow Belt assessment.
+➡️ **Next**: back to the [Module 8 README](../README.md), then Green Belt.
