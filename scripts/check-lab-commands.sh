@@ -19,7 +19,7 @@ set -uo pipefail
 TAG_RE='v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?'
 # Ports a lab has the learner choose (their own app, or an alternative gateway port), not the stack's.
 # shortcut: a flat allow-list, upgrade to a per-lab marker if it grows past a few.
-LEARNER_PORTS=" 8080 3001 5001 8010 8090 "
+LEARNER_PORTS=" 8080 3001 5001 8010 8090 8091 8092 "
 
 targets() { grep -hoE '^[A-Za-z0-9_][A-Za-z0-9_.-]*:' "$1" 2> /dev/null | tr -d ':' | sort -u; }
 
