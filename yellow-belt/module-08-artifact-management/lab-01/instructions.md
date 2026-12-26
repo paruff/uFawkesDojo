@@ -1,273 +1,252 @@
-# Lab 01: Build, Scan and Push an Image with uFawkesPipe
+# Lab 01: One Image, From Build to Clean-up
 
-**Module**: Yellow Belt — Module 8: Artifact Management
-**Estimated Time**: about 25 minutes (an estimate, not timed)
-**Difficulty**: Intermediate (Modules 5-7 complete required)
-**Runs against**: uFawkesPipe v2.0.1 and uFawkesDevX v1.2.0 (Docker Compose)
+**Module**: Yellow Belt, Module 8: Artifact Management
+**Estimated Time**: 50 minutes (a guess until learners have timed it), plus image downloads the first time
+**Difficulty**: Intermediate (Modules 5 to 7 done)
+**Runs against**: [uFawkesDevX v1.5.0](https://github.com/uFawkes/uFawkesDevX/releases/tag/v1.5.0), for its app template
 
-> **Last run for real**: 2026-11-21, against uFawkesPipe v2.0.0 (Woodpecker 3.20.1) and uFawkesDevX v1.0.1, with a local `registry:2` container instead of Docker Hub. The agent needed the Docker socket mounted (Step 1); this is not a run of an unmodified release. The Woodpecker runs used uFawkesDevX v1.0.1. The lab pins v1.2.0 now: its `python-flask-app` template differs from v1.0.1 by one comment in `src/app.py`, and Step 2's scaffold and pipeline generation were re-run on v1.2.0 (2026-11-21) with identical output. The pipeline runs themselves were not repeated on v1.2.0.
->
-> **Scope.** v2.0.0 turns `build`, `image_scan`, `push` and `deploy` into pipeline steps, and that is all this lab runs. It does **not** implement the module's retention policies, tag-pattern retention, artifact promotion, Cosign signing or the `kubernetes` section: the generator ignores them (Step 5 shows how to check). The `deploy` step fails as generated and ran only after two hand edits (Step 4).
+You'll build an image once and follow it: into a registry, through staging, into production,
+and out again when it's old. On the way, somebody swaps your image for another one, and you
+find out whether production notices.
 
----
-
-## Objectives
-
-By the end of this lab you will have:
-
-1. Built an image in the pipeline and pushed it to a registry you control
-2. Watched the `image_scan` gate stop the pipeline before `push`
-3. Pushed after disabling the gate, and read what the registry actually holds
-4. Seen the generated `deploy` step fail, and why
-5. Checked which contract fields the generator really turns into steps
+You do each step by hand, with three short scripts that you can read. In a team, a pipeline
+does this. uFawkesPipe's pipeline can't do all of it yet:
+[issue 292](https://github.com/uFawkes/uFawkesPipe/issues/292) lists what's missing.
 
 ---
 
-## Prerequisites
+## Before you start: three questions from earlier modules
 
-This lab continues [Module 5](../../module-05-ci-fundamentals/lab-01/instructions.md), [Module 6](../../module-06-golden-path/lab-01/instructions.md) and [Module 7](../../module-07-security-scanning/lab-01/instructions.md). Use their **Prerequisites** (tools, GitHub OAuth App, `uFawkesPipe` and `uFawkesDevX` checkouts, `.env`, `WOODPECKER_TOKEN`). Never stop the stack with `make down` (it runs `down -v`).
+Write your answers down without looking back. Ours are at the end.
+
+1. Module 4: why do staging and production get the same image, not one built for each?
+2. Module 6: what does a team get from a golden path that it would otherwise build itself?
+3. Module 7: you find a password in an old commit. What do you do first?
+
+---
+
+## Step 1: A registry, an app and a key (10 minutes)
+
+You need Docker, Git, `curl`, `jq` and `cookiecutter`. A registry is a server that stores
+images. Yours runs on your own machine. From your uFawkesDojo checkout:
 
 ```bash
-git -C ~/dojo-labs/uFawkesPipe describe --tags   # must print v2.0.1
-export WP=http://localhost:8000        # your Woodpecker URL (check WOODPECKER_UI_PORT in .env)
-export WOODPECKER_TOKEN='eyJ...'
-curl -s -H "Authorization: Bearer $WOODPECKER_TOKEN" $WP/api/user | jq .login
+LAB="$PWD/yellow-belt/module-08-artifact-management/lab-01"
+source "$LAB/lib.sh"
+
+docker run -d --name lab-registry -p 127.0.0.1:5001:5001 \
+  -e REGISTRY_HTTP_ADDR=:5001 -e REGISTRY_STORAGE_DELETE_ENABLED=true registry:3
 ```
 
-**Expected**: your GitHub login.
-
----
-
-## Step 1 — A Registry and Docker Access (5 minutes)
-
-The default `cnb` builder runs `pack build --publish` and needs `registry_username` and `registry_password` secrets for Docker Hub. To keep the lab self-contained, use the `docker` builder and a throwaway local registry:
-
-```bash
-docker run -d --name lab-registry -p 5001:5000 registry:2
-curl -s localhost:5001/v2/_catalog     # {"repositories":[]}
-```
-
-(Port 5001 because macOS uses 5000.) The generated `build` and `push` steps run `docker build` and `docker push` in `docker:24-cli`, which has no Docker socket. Mount it into every step from the agent, with an override file kept outside the repos:
-
-```yaml
-services:
-  woodpecker-agent:
-    environment:
-      - WOODPECKER_BACKEND_DOCKER_VOLUMES=/var/run/docker.sock:/var/run/docker.sock
-```
-
-```bash
-cd ~/dojo-labs/uFawkesPipe
-docker compose -f compose.yaml -f /path/to/override.yaml up -d woodpecker-agent
-```
-
-**This gives every step control of your Docker daemon; use it only for this lab.** Because the image name starts with `localhost:5001`, the Docker daemon (which runs inside Colima's VM) treats it as insecure and pushes over plain HTTP.
-
-> ✅ **Checkpoint**: the registry answers and the agent restarted.
-
----
-
-## Step 2 — Build and Scan: the Gate Stops the Push (8 minutes)
+`lib.sh` sets a few names, such as `IMAGE`, and small helpers. Have a look at it, then make an
+app:
 
 ```bash
 cd ~/dojo-labs/uFawkesDevX
 cookiecutter templates/python-flask-app --no-input \
-  project_name="My Artifact App" project_slug="my-artifact-app" \
-  language="python" registry_namespace="dojo"
+  project_name="My Artifact App" project_slug="my-artifact-app"
 cd my-artifact-app
+git init -q -b main
+git add .
+git commit -q -m "First version"
 ```
 
-Replace everything from `build:` down in `.fawkespipe.yml` (the scaffold has a top-level `image:` block that v2.0.0 does not read; the image name comes from `build.image`):
-
-```yaml
-build:
-  builder: docker
-  docker:
-    dockerfile: Dockerfile
-    context: .
-  image:
-    namespace: localhost:5001/dojo
-    name: my-artifact-app
-stages:
-  build:
-    enabled: true
-  image_scan:
-    enabled: true
-  push:
-    enabled: true
-  deploy:
-    enabled: true
-    target: docker
-    port: 8080
-```
-
-Generate, push and activate, then define `run` as in Module 7 (starts a run, waits, prints each step):
+Last, a key pair to sign images with. The private half signs, and the public half checks. Your
+key stays on your machine, and nothing is sent to a public service:
 
 ```bash
-cd ~/dojo-labs/uFawkesPipe
-make generate-pipeline \
-  FILE=$HOME/dojo-labs/uFawkesDevX/my-artifact-app/.fawkespipe.yml \
-  OUTPUT=$HOME/dojo-labs/uFawkesDevX/my-artifact-app/.woodpecker.yml
-cd ~/dojo-labs/uFawkesDevX/my-artifact-app
-git init -b main && git add . && git commit -m "Initial commit: scaffolded Python Flask app"
-gh repo create my-artifact-app --private --source=. --remote=origin --push
-RID=$(gh api repos/$(gh api user --jq .login)/my-artifact-app --jq .id)
-curl -s -X POST -H "Authorization: Bearer $WOODPECKER_TOKEN" "$WP/api/repos?forge_remote_id=$RID" | jq '{id, active}'
-WPID=$(curl -s -H "Authorization: Bearer $WOODPECKER_TOKEN" "$WP/api/repos/lookup/$(gh api user --jq .login)/my-artifact-app" | jq .id)
-run() {
-  n=$(curl -s -X POST -H "Authorization: Bearer $WOODPECKER_TOKEN" -H 'Content-Type: application/json' \
-    -d '{"branch":"main"}' "$WP/api/repos/$WPID/pipelines" | jq .number)
-  while :; do
-    P=$(curl -s -H "Authorization: Bearer $WOODPECKER_TOKEN" "$WP/api/repos/$WPID/pipelines/$n")
-    case $(echo "$P" | jq -r .status) in pending|running) sleep 8;; *) break;; esac
-  done
-  echo "$P" | jq -r '"build \(.number): \(.status)", (.workflows[0].children[] | "  \(.name)\t\(.state)")'
-}
-run
+mkdir -p "$KEYS"
+export COSIGN_PASSWORD="only-for-this-lab"
+cosign generate-key-pair
+cosign signing-config create > "$KEYS/signing.json"
+ls "$KEYS"
 ```
 
-**What we got**:
-
-```
-build 1: failure
-  clone       success
-  build       success
-  image-scan  failure
-  push        skipped
-```
-
-The image is not in the registry (`curl -s localhost:5001/v2/_catalog` shows no repositories): `push` only runs after `image-scan` passes. The scan is `trivy image --exit-code 1` with no `--severity`, so any finding fails it. Run Trivy yourself to see what it found:
-
-```bash
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --quiet --severity HIGH,CRITICAL localhost:5001/dojo/my-artifact-app
-```
-
-**What we got**: 51 HIGH findings (and 79 LOW, 103 MEDIUM, 7 UNKNOWN) in the Debian layer of `python:3.12-slim`, none in the app. We tried `python:3.13-alpine`: it still had 5 HIGH, mostly vulnerable packages bundled inside pip. Fixing the base image is a moving target that depends on the day you run this, so the lab does not do it. `fail_on` and `severity` in the module's examples are not read by the generator either.
-
-> ✅ **Checkpoint**: a run where `build` is green, `image-scan` is red and `push` is skipped.
+✅ **Checkpoint**: you have `cosign.key`, `cosign.pub` and `signing.json`. Which of the first two
+may you give to anyone?
 
 ---
 
-## Step 3 — Push (5 minutes)
-
-To reach `push`, disable the gate for this lab (a real team would fix or accept the findings instead):
+## Step 2: Build it once, and give it two names (5 minutes)
 
 ```bash
-cd ~/dojo-labs/uFawkesDevX/my-artifact-app
-python3 - <<'PY'
-t = open('.fawkespipe.yml').read().replace("  image_scan:\n    enabled: true", "  image_scan:\n    enabled: false")
-open('.fawkespipe.yml', 'w').write(t)
-PY
-(cd ~/dojo-labs/uFawkesPipe && make generate-pipeline \
-  FILE=$HOME/dojo-labs/uFawkesDevX/my-artifact-app/.fawkespipe.yml \
-  OUTPUT=$HOME/dojo-labs/uFawkesDevX/my-artifact-app/.woodpecker.yml)
-git commit -am "Disable image_scan to reach push" && git push origin main
-run
+FIRST=$(git rev-parse --short=7 HEAD)
+docker build -q -t "$IMAGE:$FIRST" .
+docker push -q "$IMAGE:$FIRST"
+digest "$FIRST"
 ```
 
-**What we got**:
+The image now has two names:
 
-```
-build 2: success
-  clone  success
-  build  success
-  push   success
-  (no deploy step shown)
-```
+- **The tag**, `FIRST`, is the commit it was built from. You chose it, and a person can read it.
+- **The digest**, `sha256:...`, is worked out from the content. Change one byte and it's another
+  digest.
 
-**Ask the registry, not the pipeline:**
-
-```bash
-curl -s localhost:5001/v2/dojo/my-artifact-app/tags/list
-```
-
-**What we got**: `{"name":"dojo/my-artifact-app","tags":["latest"]}`. Only `latest`. The generated `build` runs `docker build -t localhost:5001/dojo/my-artifact-app` with no tag, and `push` pushes that same name, so there is **no commit-SHA tag**. The `tags:` list from the module (`${GIT_COMMIT_SHORT}`, `${GIT_BRANCH}`) is ignored for the `docker` builder. `latest` is a moving target: a second push replaces it, so you cannot tell which commit it holds.
-
-> ✅ **Checkpoint**: the registry holds `dojo/my-artifact-app:latest`, and you can say why that is not a traceable artifact.
+✅ **Checkpoint**: which of the two names could somebody move to another image? Write down your
+guess. Step 5 has the answer.
 
 ---
 
-## Step 4 — The Generated Deploy Step (4 minutes)
+## Step 3: Sign it, and put it in staging (5 minutes)
 
-`deploy` did not appear in build 2: it is generated with `when: event: push`, and the lab's runs started from the API have event `manual`. A push to GitHub would trigger it, but GitHub's webhook cannot reach `localhost`. To see the step run, widen the event by hand in `.woodpecker.yml` (regenerating removes this):
-
-```yaml
-  when:
-    event: [push, manual]
-    branch: main
-```
+**Predict**: you haven't signed the image yet. What will `deploy.sh` do?
 
 ```bash
-git commit -am "Let deploy run on manual" && git push origin main
-run
+bash "$LAB/deploy.sh" staging "$FIRST" || echo "not deployed"
 ```
 
-**What we got**: `build 3: failure` with `deploy  failure`. The log:
-
-```
-docker run -d --name $CI_REPO_NAME --network ufawkespipe_default -p 8080:8000 --restart unless-stopped  /my-artifact-app:0d4467e
-docker: invalid reference format.
-```
-
-Three defects show here. The image reference is `${REGISTRY_USERNAME}/${CI_REPO_NAME}:${CI_COMMIT_SHA:0:7}`, but `REGISTRY_USERNAME` is not set in that step, so the name starts with `/`. The tag is the commit SHA, but `push` never pushed a SHA tag (Step 3). And `-p 8080:8000` maps to container port 8000 while the scaffolded app listens on 8080. This step is written for the `cnb` builder, where `pack build --publish` pushes `<user>/<repo>:<sha>`; it does not work with the `docker` builder.
-
-Replace the generated `docker run` in the `deploy` step with one that names the image you pushed and the port the app listens on (regenerating removes this):
-
-```yaml
-  commands:
-  - docker rm -f $CI_REPO_NAME || true
-  - docker run -d --name $CI_REPO_NAME -p 8080:8080 --restart unless-stopped localhost:5001/dojo/my-artifact-app:latest
-```
+Now sign it, by its digest, and try again:
 
 ```bash
-git commit -am "Fix deploy by hand" && git push origin main
-run
-curl -s localhost:8080/health
+cosign sign --yes --key cosign.key --signing-config signing.json "$IMAGE@$(digest "$FIRST")"
+bash "$LAB/deploy.sh" staging "$FIRST"
+sleep 2
+curl -s http://localhost:8091/
 ```
 
-**What we got**: `build 4: success` with `clone`, `build`, `push` and `deploy` all `success`, `{"status":"ok"}` from the app, and a `my-artifact-app` container running. It deploys `:latest`, so it is not traceable to a commit (Step 3). Stop it with `docker rm -f my-artifact-app`.
+**Expected**: first `REFUSED`, then `staging runs ...` and the app's message.
 
-> ✅ **Checkpoint**: you have seen `deploy` fail, can name the empty variable, and have a hand-fixed `deploy` that succeeds.
+Open `deploy.sh` and find its four steps. It never builds anything.
 
 ---
 
-## Step 5 — What the Generator Ignores (2 minutes)
-
-The module describes retention, promotion, signing and Kubernetes. Check each against the generator:
+## Step 4: The same image, in production (5 minutes)
 
 ```bash
-cd ~/dojo-labs/uFawkesPipe
-sed -n '/^STAGE_ORDER/,/^)/p' scripts/generate_woodpecker_yml.py
-grep -n 'retention\|cosign\|kubernetes\|sign' scripts/generate_woodpecker_yml.py
+bash "$LAB/deploy.sh" production "$FIRST"
+docker inspect -f '{{.Name}}  {{.Config.Image}}' my-artifact-app-staging my-artifact-app-production
 ```
 
-**What we got**: `STAGE_ORDER` has `lint, test, sast, dependency_scan, build, image_scan, dast, defectdojo, push, deploy, notify_obs`. The `grep` finds nothing for `retention`, `cosign` or `kubernetes`. So `advanced.artifacts.retention`, a `sign` stage and a `kubernetes:` section can be written in the contract and pass generation, but produce no step: nothing expires, signs or deploys to a cluster. Promotion by re-tagging (`docker tag` then `docker push`) is something you would do yourself; no stage does it.
+**Expected**: both lines end in the same digest. Moving an image on like this is called
+**promotion**. What you tried in staging is, byte for byte, what production runs.
 
-The golden-path repos agree: `java-fawkes-path` enables `test`, `dependency_scan`, `build` and `image_scan` (`docker` builder, `${GIT_COMMIT_SHORT}` tag listed but not applied); `python-fawkes-path` enables only `build` and `notify_obs`. Neither has a `push` stage. We did not run their pipelines.
-
-> ✅ **Checkpoint**: you can name which of retention, promotion, signing and Kubernetes v2.0.0 does not implement.
+✅ **Checkpoint**: from the running container alone, can you say which image it is? And which
+commit? Look at how you named the tag.
 
 ---
 
-## Step 6 — Run the Validation Script
+## Step 5: Somebody swaps the image (10 minutes)
+
+Someone gets into the registry. They build their own image and push it under **your** tag:
 
 ```bash
-cd /path/to/uFawkesDojo
-WOODPECKER_URL=$WP bash yellow-belt/module-08-artifact-management/lab-01/validate.sh
+GOOD=$(digest "$FIRST")
+printf 'FROM %s\nRUN echo "not yours" > /app/extra.txt\n' "$IMAGE:$FIRST" \
+  | docker build -q -t "$IMAGE:$FIRST" -
+docker push -q "$IMAGE:$FIRST"
+echo "before: $GOOD"
+echo "now:    $(digest "$FIRST")"
 ```
 
-It reads `WOODPECKER_TOKEN` from your shell. **Expected**: 10 checks, all `[✓]`: prerequisites, stack running, API token accepted, repo activated, a successful run, a run where `build` succeeded, a run where `image-scan` failed and `push` was skipped, a run where `build` and `push` succeeded, a run where `deploy` succeeded (after the hand edits), and a tag in the registry (`REGISTRY_URL` defaults to `http://localhost:5001`).
+The tag is the same, and the image is another one. That's the answer to Step 2: **a tag can
+move, a digest can't.**
+
+**Predict** what happens when you deploy the tag again, and what production runs after that:
+
+```bash
+bash "$LAB/deploy.sh" production "$FIRST" || echo "not deployed"
+docker inspect -f '{{.Config.Image}}' my-artifact-app-production
+```
+
+**Expected**: `REFUSED`, and production still runs the digest from before. The signature belongs
+to a digest, and nobody has signed this one with your key.
+
+✅ **Checkpoint**: write one sentence. What would have happened if `deploy.sh` ran the tag,
+without looking at the signature?
 
 ---
 
-## Clean Up
+## Step 6: Clean up without breaking production (5 minutes)
+
+Your team keeps working. This makes four more versions and pushes them:
 
 ```bash
-docker rm -f lab-registry my-artifact-app
-cd ~/dojo-labs/uFawkesPipe && docker compose -f compose.yaml up -d woodpecker-agent   # without the override: drops the socket mount
-gh repo delete my-artifact-app --yes
-rm -rf ~/dojo-labs/uFawkesDevX/my-artifact-app
-docker image rm localhost:5001/dojo/my-artifact-app
+for n in 2 3 4 5; do
+  sed -i.bak "s/My Artifact App.* is running/My Artifact App, version $n, is running/" src/app.py && rm src/app.py.bak
+  git commit -q -am "Version $n"
+  docker build -q -t "$IMAGE:$(git rev-parse --short=7 HEAD)" . > /dev/null
+  docker push -q "$IMAGE:$(git rev-parse --short=7 HEAD)"
+done
+```
+
+Images take up space, so teams delete old ones. A common rule is "keep the newest two".
+
+**Predict**: with that rule and nothing else, which image would you lose, and when would you
+notice?
+
+The clean-up script has one more rule. Without `--delete`, it only says what it would do:
+
+```bash
+bash "$LAB/cleanup.sh" 2
+```
+
+Read the list, then do it:
+
+```bash
+bash "$LAB/cleanup.sh" 2 --delete
+sleep 2
+docker pull -q "$IMAGE@$(digest production)"
+```
+
+**Expected**: the oldest tags are gone, and production's image can still be pulled. Its old tag
+went, because somebody had moved it to another image. `deploy.sh` had marked the right image as
+`production`, and the script keeps what's marked.
+
+---
+
+## Step 7: On your own (10 minutes)
+
+Get your newest version into production, properly. No commands from us this time:
+
+- It goes to staging first, and both run the same digest.
+- Then clean up again, and keep the newest two.
+
+If `deploy.sh` refuses, read what it says.
+
+---
+
+## Step 8: Check your work
+
+From your uFawkesDojo checkout, in the same terminal:
+
+```bash
+bash "$LAB/validate.sh"
+```
+
+**Expected**: `Passed : 6`, `Failed : 0`. Each line that fails says what to do next.
+
+---
+
+## Think about it
+
+Write a few sentences. No script checks them.
+
+1. Someone reports a bug in production. How do you get from the running container to the exact
+   code?
+2. The signature stopped the swapped image. What would the attacker need, to get around it?
+3. Which images would your team have to keep for years, and why?
+
+**Compare with ours, after you've written yours:**
+
+1. The container names a digest. The registry says which tag has that digest, and the tag is the
+   commit. If the tag has moved, you've lost the way back, so many registries can lock tags.
+2. Your private key and its password, or the right to change `deploy.sh` or `cosign.pub`. So
+   those need protecting as well as the registry.
+3. What production runs, what you might go back to, and whatever a customer or a law asks you to
+   keep.
+
+**Answers to the first three questions**: 1. So that what you tried is what your users get. Only
+the settings differ. 2. A supported start: the pipeline, the checks and the set-up around the
+code. 3. Switch that password off, and make a new one.
+
+---
+
+## Clean up
+
+```bash
+docker rm -fv my-artifact-app-staging my-artifact-app-production lab-registry
+docker image ls -q "$IMAGE" | sort -u | xargs docker image rm -f
+rm -rf ~/dojo-labs/uFawkesDevX/my-artifact-app ~/dojo-labs/artifact-keys
 ```
 
 ---
@@ -275,43 +254,15 @@ docker image rm localhost:5001/dojo/my-artifact-app
 ## Troubleshooting
 
 | Problem | Cause | Fix |
-|---------|-------|-----|
-| `build`: cannot connect to the Docker daemon | No socket in the step | Mount it from the agent (Step 1) |
-| `push`: `http: server gave HTTP response to HTTPS client` | Registry name is not `localhost` | Use `localhost:5001` in `build.image.namespace` (Step 2) |
-| `image-scan` fails | Any finding fails it; base image CVEs | Step 2; fix the base image or disable the stage knowingly |
-| `push` is skipped | An earlier step failed | Fix the earlier step |
-| `deploy` does not appear | `when: event: push` excludes API runs | Step 4 |
-| `deploy`: `invalid reference format` | `REGISTRY_USERNAME` empty, no SHA tag pushed | Step 4; deploy is for the `cnb` builder |
-| Retention or signing "not working" | The generator has no such step | Step 5 |
-| Run stays `pending` | Agent lost its connection | `docker compose -f compose.yaml restart woodpecker-agent`, run again |
+| --- | --- | --- |
+| `digest` or `cosign` isn't found, or `IMAGE` is empty | You opened a new terminal | From your uFawkesDojo checkout, run the first two lines of Step 1 again, and the `export` line for `COSIGN_PASSWORD`. Then go back to the app's folder |
+| `port is already allocated` for 8091 or 8092 | Module 4's app still runs | `docker rm -f my-first-app-staging my-first-app-production`, or stop what has the port |
+| `port is already allocated` for 5001 | Something else uses it | Stop it for now. The lab needs that port |
+| `The container name "/lab-registry" is already in use` | You did this lab before | Do **Clean up**, then start again |
+| `REFUSED`, and you did sign | You signed another digest, or built again after signing | Sign what the tag means now: `"$IMAGE@$(digest <tag>)"` |
+| `cosign` asks for a password | `COSIGN_PASSWORD` isn't set | Run the `export` line in Step 1 |
+| `curl` in Step 3 says nothing | The app is still starting | Try again after a few seconds, then `docker logs my-artifact-app-staging` |
 
 ---
 
-## Retrieval Check (Answer Without Looking Back)
-
-1. Why was `push` skipped in build 1?
-2. Which tags did the registry hold after the push, and what does that say about traceability?
-3. Why did you ask the registry rather than trust a green `push` step?
-4. Where did the image-scan findings come from?
-5. Name two things the module describes that v2.0.0 does not implement.
-
----
-
-## Retrieval Check Answers
-
-1. `image-scan` failed (Trivy found vulnerabilities, exit code 1), and `push` runs after it
-2. Only `latest`; it moves with every push, so it does not identify a commit
-3. A step can be green without proving the result you care about; the registry is the source of truth for what was pushed
-4. The Debian base image (`python:3.12-slim`), not the app
-5. Any two of: retention, promotion between environments, Cosign signing, the `kubernetes` section, tag lists for the `docker` builder
-
----
-
-## Reference: What You Built
-
-| File | Purpose |
-|------|---------|
-| `.fawkespipe.yml` | Contract: build, image scan, push, deploy |
-| `.woodpecker.yml` | Generated pipeline; regenerate after editing the contract (hand edits are lost) |
-
-➡️ **Next**: Return to [Module 8 README](../README.md), then prepare for the **Yellow Belt Assessment**.
+➡️ **Next**: back to the [Module 8 README](../README.md), then the Yellow Belt assessment.
