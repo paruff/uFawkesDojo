@@ -31,6 +31,10 @@ on:
     # 02:00 UTC daily — catches stack-side changes overnight.
     - cron: '0 2 * * *'
   workflow_dispatch:
+    inputs:
+      devx_ref:
+        description: 'uFawkesDevX branch or tag to test the White Belt labs against, instead of the one they pin'
+        default: ''
   release:
     types: [published]
 
@@ -175,9 +179,24 @@ jobs:
         run: echo "tag=$(scripts/check-lab-pins.sh --print white-belt/module-01-what-is-idp/lab-01/instructions.md uFawkesDevX)" >> "$GITHUB_OUTPUT"
 
       - name: Check out uFawkesDevX at that tag, where the labs say
+        env:
+          REF: ${{ inputs.devx_ref || steps.pin.outputs.tag }}
         run: |
           mkdir -p ~/dojo-labs
-          git clone --depth 1 --branch "${{ steps.pin.outputs.tag }}" https://github.com/paruff/uFawkesDevX.git ~/dojo-labs/uFawkesDevX
+          git clone --depth 1 --branch "$REF" https://github.com/uFawkes/uFawkesDevX.git ~/dojo-labs/uFawkesDevX
+
+      # Module 4 reads the metrics of its own releases, so it needs Module 2's stack.
+      - name: Set up uFawkesObs, as Module 2 does
+        run: |
+          tag=$(scripts/check-lab-pins.sh --print white-belt/module-04-first-deployment/lab-01/instructions.md uFawkesObs)
+          git clone --depth 1 --branch "$tag" https://github.com/uFawkes/uFawkesObs.git ~/dojo-labs/uFawkesObs
+          cd ~/dojo-labs/uFawkesObs
+          cp .env.example .env
+          sed -i 's/^GRAFANA_ADMIN_PASSWORD=.*/GRAFANA_ADMIN_PASSWORD=ci-lab-not-a-real-secret/' .env  # pragma: allowlist secret
+          make init
+          sudo chown -R 472 data/grafana
+          sudo chown -R 65534 data/prometheus data/alertmanager
+          sudo chown -R 10001 data/loki data/tempo
 
       - name: Start the stack (Lab 1, Steps 1-2)
         run: |
@@ -196,6 +215,9 @@ jobs:
       - name: Install cookiecutter and run the labs
         run: |
           pipx install cookiecutter
+          git config --global user.name "Dojo Nightly"
+          git config --global user.email "nightly@example.com"
+          sudo mkdir -p /path/to && sudo ln -s "$GITHUB_WORKSPACE" /path/to/uFawkesDojo
           scripts/run-devx-labs.sh
 
       - name: Stack logs on failure

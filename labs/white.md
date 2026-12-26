@@ -12,10 +12,10 @@
 
 # MODULE 1 - LAB 1: Scaffold Service via Golden Path (uFawkesDevX)
 #
-# This lab runs against uFawkesDevX v1.0.1 (Docker Compose), not Kubernetes.
+# This lab runs against uFawkesDevX v1.5.0 (Docker Compose), not Kubernetes.
 # See: white-belt/module-01-what-is-idp/lab-01/instructions.md
 # The golden path template is provided by uFawkesDevX:
-# https://github.com/paruff/uFawkesDevX/tree/v1.0.1/templates/python-flask-app
+# https://github.com/paruff/uFawkesDevX/tree/v1.5.0/templates/python-flask-app
 #
 # No Kubernetes manifests are required for Module 1 Lab 1.
 

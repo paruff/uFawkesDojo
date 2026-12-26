@@ -28,7 +28,8 @@ Labs follow the suite's release order and pin a released stack tag, never
 `main`: uFawkesAI (Dojo 0.2), then uFawkesObs, uFawkesPipe and uFawkesDevX.
 uFawkesAI tagged `v2.0.0` on 2026-10-07 (with `fawkes-space:2.0.0`).
 **As of 2026-11-21** the stable tags the labs pin are uFawkesObs `v1.0.1`,
-uFawkesPipe `v2.0.1` and uFawkesDevX `v1.2.0`. Labs written ahead of a release
+uFawkesPipe `v2.0.1` and uFawkesDevX `v1.2.0`. **As of 2026-12-26** White Belt 1 and 4
+and Yellow Belt 5 and 6 pin uFawkesDevX `v1.5.0`. Labs written ahead of a release
 are marked "not yet run for real" until they are verified against a tag that
 exists (see the audit below).
 
@@ -62,12 +63,12 @@ been run, for real").
 - `white-belt/module-03-gitops-principles/lab-01/` — on Docker and Git alone, with a small
   agent the lab ships. Every command is run from start to finish on GitHub's Linux machines,
   first on 2026-12-26, then nightly.
-- `white-belt/module-01-what-is-idp/` and
-  `module-04-first-deployment/` (`lab-01` each) — on uFawkesDevX `v1.2.0`,
-  run on 2026-11-21 (no database to set up). Not run: Module 1 Step 6 (needs
-  the `coder` CLI). Module 4 uses Cookiecutter,
-  the Score API and a local container instead of the Scaffolder, Woodpecker and
-  Coder.
+- `white-belt/module-01-what-is-idp/lab-01/` — on uFawkesDevX `v1.2.0`, run on 2026-11-21 (no
+  database to set up). Not run: Step 6 (needs the `coder` CLI). Its other commands were
+  re-run by script on 2026-12-26, with Module 4's.
+- `white-belt/module-04-first-deployment/lab-01/` — on uFawkesDevX `v1.5.0` and uFawkesObs
+  `v1.0.0`. Every command is run from start to finish on GitHub's Linux machines, first on
+  2026-12-26 against uFawkesDevX's `main` just before v1.5.0, then nightly.
 - `yellow-belt/module-05-ci-fundamentals/` to `module-08-artifact-management/`
   (`lab-01` each) — on uFawkesPipe `v2.0.0`, run on 2026-11-20 and 2026-11-21.
   Several steps needed workarounds that the labs list; it is not a run of an

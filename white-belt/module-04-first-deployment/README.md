@@ -1,102 +1,23 @@
-# Module 4: Your First Deployment with uFawkesDevX
+# Module 4: Your First Deployment
 
 **Belt Level**: 🥋 White Belt
-**Estimated Time**: 60 minutes (15 min theory + 10 min demo + 20 min lab + 5 min quiz + 5 min reflection)
-**Prerequisites**: Modules 1, 2, 3 completed, uFawkesDevX v1.2.0 running
-**DORA Capability**: Continuous Delivery, Deployment Automation
+**Estimated Time**: about 60 minutes (5 to read, 45 for the lab, 10 for the check)
+**Prerequisites**: Modules 1, 2 and 3, with uFawkesDevX and uFawkesObs on your machine
+**DORA Capability**: Deployment automation, Continuous delivery
 
----
+You put your own app into production on your laptop, change it, break it and bring it back.
+Then you read the DORA metrics your own releases made.
 
-## Learning Objectives
+| Part | Time | Where |
+| --- | --- | --- |
+| Read | 5 min | [The module page](../../modules/white-belt/module-04-first-deployment.md), sections 1 and 2 |
+| Lab | 45 min, a guess until learners have timed it | [Lab 01: Release, Break and Recover Your Own App](lab-01/instructions.md) |
+| Check | 10 min | [The module page](../../modules/white-belt/module-04-first-deployment.md#4-check-yourself-10-minutes), section 4 |
 
-By the end of this module, you will be able to:
-
-- ✅ Create a service using the Backstage Scaffolder and a golden path template
-- ✅ Navigate the deployment workflow: Score spec → validation → pipeline trigger → catalog update
-- ✅ Monitor deployment progress through Backstage, Score Service, and uFawkesPipe
-- ✅ Verify application health and accessibility in Coder workspace
-- ✅ Understand how DORA metrics are captured via Score Service + uFawkesPipe
-- ✅ Troubleshoot common deployment issues in the uFawkesDevX stack
-
----
-
-## Module Structure
-
-| Section       | Time   | Description                                            |
-| ------------- | ------ | ------------------------------------------------------ |
-| Theory        | 15 min | uFawkesDevX deployment workflow, golden paths          |
-| Demo          | 10 min | Platform tour (video placeholder)                      |
-| Lab 01        | 20 min | Scaffolder → Score API → uFawkesPipe → Coder          |
-| Quiz          | 5 min  | 10-question knowledge check                           |
-| Reflection    | 5 min  | Connect learnings to your work                        |
-
----
-
-## Theory Summary (15 minutes)
-
-### The uFawkesDevX Deployment Workflow
-
-```
-Scaffolder → Score Spec → Score Service → uFawkesPipe → Coder Workspace
-  (Template)   (Git)       (Validate)      (Woodpecker)    (Devcontainer)
-```
-
-### Four Stages of Deployment
-
-| Stage | Component | Purpose |
-|-------|-----------|---------|
-| 1. Create | Backstage Scaffolder | Runs Cookiecutter template, creates Git repo, registers in Backstage |
-| 2. Spec | Score Service | Validates score.yaml, stores in catalog, triggers pipeline webhook |
-| 3. Build | uFawkesPipe (Woodpecker) | Lint → Test → Build (CNB) → Push → Deploy |
-| 4. Develop | Coder | Provisions devcontainer workspace from `.devcontainer/devcontainer.json` |
-
-### Golden Path Templates
-
-| Template | Language | Framework |
-|----------|----------|-----------|
-| `python-flask-app` | Python 3.12 | Flask |
-| `java-spring-app` | Java 21 | Spring Boot |
-| `node-express-app` | Node.js 20 | Express |
-| `go-http-app` | Go 1.22 | net/http |
-
-Each template includes: `score.yaml`, `.fawkespipe.yml`, `.devcontainer/`, `Dockerfile`, `tests/`, `README.md`
-
----
-
-## Lab
-
-➡️ **[Lab 01: Your First Deployment with uFawkesDevX](lab-01/instructions.md)**
-
-This lab walks you through:
-1. Creating a service from a golden path template with Cookiecutter
-2. Submitting the Score spec and triggering the pipeline webhook
-3. Reading the recorded pipeline run
-4. Running the app's tests and checking its health in a container
-
-**Runs against**: [uFawkesDevX v1.2.0](https://github.com/paruff/uFawkesDevX/releases/tag/v1.2.0) (Docker Compose)
-
-> **Run for real on 2026-11-21** against uFawkesDevX v1.2.0; see the lab for what is and is not covered.
-
-**Prerequisites**: Module 1 lab completed (uFawkesDevX running), Module 3 completed
+**Runs against**: [uFawkesDevX v1.5.0](https://github.com/uFawkes/uFawkesDevX/releases/tag/v1.5.0) and [uFawkesObs v1.0.0](https://github.com/uFawkes/uFawkesObs/releases/tag/v1.0.0) (Docker Compose)
 
 **Validation**: `bash white-belt/module-04-first-deployment/lab-01/validate.sh`
 
----
+**You've mastered it when** the lab's check passes and you score 80% or more on the questions.
 
-## Success Criteria
-
-You have mastered this module when you can:
-
-- Create a service end-to-end from a golden path template
-- Explain each stage of the uFawkesDevX deployment workflow
-- Find and interpret deployment status across Backstage, Score API, and uFawkesPipe
-- Identify when a deployment succeeded or failed
-- Run your application and check its health
-
----
-
-## Next Steps
-
-After completing this module, proceed to:
-
-➡️ **White Belt Assessment** — Deploy 2 additional applications, written exam, troubleshooting scenario
+➡️ **Next**: Yellow Belt, [Module 5: CI Fundamentals](../../yellow-belt/module-05-ci-fundamentals/README.md)

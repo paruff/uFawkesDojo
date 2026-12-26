@@ -2,7 +2,7 @@
 
 **Traces to:** the lab review of 2026-12-25, [#52](https://github.com/uFawkes/uFawkesDojo/issues/52),
 and R2, R6 and R8 in the [curriculum spec](../compose-curriculum/spec.md).
-**Status:** Draft. The owner chose uFawkesDevX to do the deploying on 2026-12-25, and to
+**Status:** Steps 1 to 6 are built. The owner chose uFawkesDevX to do the deploying on 2026-12-25, and to
 make it work soon rather than wait.
 
 ## Problem

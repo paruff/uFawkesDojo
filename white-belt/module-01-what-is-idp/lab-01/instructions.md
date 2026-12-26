@@ -3,9 +3,9 @@
 **Module**: White Belt — Module 1: What is an Internal Delivery Platform?
 **Estimated Time**: about 25 minutes of your time (an estimate, not timed), plus the first image build in Step 2, which depends on your machine and connection
 **Difficulty**: Beginner (basic Docker and command line knowledge required)
-**Runs against**: [uFawkesDevX v1.2.0](https://github.com/paruff/uFawkesDevX/releases/tag/v1.2.0) (Docker Compose)
+**Runs against**: [uFawkesDevX v1.5.0](https://github.com/uFawkes/uFawkesDevX/releases/tag/v1.5.0) (Docker Compose)
 
-> **Run for real on 2026-11-21** against uFawkesDevX v1.2.0, Steps 1–5 and 7, on macOS with Colima and Docker. Step 6 (Coder template push) was not run: it needs the `coder` CLI, which this run did not have. The Coder server itself came up healthy.
+> **Run for real on 2026-11-21** against uFawkesDevX v1.2.0, Steps 1–5 and 7, on macOS with Colima and Docker. Step 6 (Coder template push) was not run: it needs the `coder` CLI, which this run did not have. The Coder server itself came up healthy. **On 2026-12-26** Steps 1, 2, 4 and 5 were run by script on Linux, against uFawkesDevX's `main` just before v1.5.0.
 
 ---
 
@@ -74,7 +74,7 @@ three characteristics of an IDP and identify the uFawkesDevX components before s
 
 ## Step 1 — Clone uFawkesDevX and Prepare Environment (5 minutes)
 
-Clone the pinned v1.2.0 release (never `main`). v1.2.0 needs no database of
+Clone the pinned v1.5.0 release (never `main`). It needs no database of
 your own: the Score service and Backstage keep SQLite files on Docker volumes,
 and Coder runs its built-in Postgres.
 
@@ -83,7 +83,7 @@ and Coder runs its built-in Postgres.
 mkdir -p ~/dojo-labs && cd ~/dojo-labs
 
 # Clone uFawkesDevX at the pinned version this lab runs against
-git clone --branch v1.2.0 https://github.com/paruff/uFawkesDevX.git
+git clone --branch v1.5.0 https://github.com/uFawkes/uFawkesDevX.git
 cd uFawkesDevX
 
 # Create the shared Docker network
@@ -149,11 +149,11 @@ make status
 
 ```
 NAME                        SERVICE          STATUS                    PORTS
-developerd-backstage        backstage        Up 32 seconds (healthy)   0.0.0.0:7007->7007/tcp
+developerd-backstage        backstage        Up 32 seconds (healthy)   127.0.0.1:7007->7007/tcp
 developerd-coder            coder            Up 33 seconds (healthy)   0.0.0.0:7080->7080/tcp
-developerd-gateway          gateway          Up 30 seconds (healthy)   0.0.0.0:8000->8000/tcp
-developerd-plugin-manager   plugin-manager   Up 32 seconds (healthy)   0.0.0.0:8083->8083/tcp
-developerd-score            score-service    Up 31 seconds (healthy)   0.0.0.0:8081-8082->8081-8082/tcp
+developerd-gateway          gateway          Up 30 seconds (healthy)   127.0.0.1:8000->8000/tcp
+developerd-plugin-manager   plugin-manager   Up 32 seconds (healthy)   127.0.0.1:8083->8083/tcp
+developerd-score            score-service    Up 31 seconds (healthy)   127.0.0.1:8081-8082->8081-8082/tcp
 ```
 
 If any service is not healthy, wait 30 seconds and re-run `make status`.
@@ -221,6 +221,7 @@ hello-devx/
 ├── tests/
 │   └── test_app.py          # Basic pytest
 ├── .fawkespipe.yml          # uFawkesPipe CI/CD contract
+├── deploy/                  # Settings for staging and production (Module 4)
 ├── score.yaml               # Score workload spec (score.dev/v1b1)
 ├── Dockerfile               # Container build
 ├── requirements.txt         # Python deps
@@ -254,15 +255,14 @@ Git repository.
 ### 5.1 Post the spec
 
 The Score service validates the spec and registers the workload. Its API takes
-**JSON**, not YAML, and a plugin on the service rejects any spec without
-`metadata.annotations`. So convert `score.yaml` to JSON and add one annotation
-on the way (`yq` runs in a container, nothing to install):
+**JSON**, not YAML, so convert `score.yaml` on the way (`yq` runs in a container,
+nothing to install):
 
 ```bash
 # From the hello-devx directory
 cd ~/dojo-labs/uFawkesDevX/hello-devx
 
-docker run --rm -i mikefarah/yq:4 -o=json '.metadata.annotations."dojo/lab" = "white-belt-01"' < score.yaml \
+docker run --rm -i mikefarah/yq:4 -o=json . < score.yaml \
   | curl -s -X POST http://localhost:8000/api/score/specs \
       -H "Content-Type: application/json" -d @- | jq .
 ```
@@ -288,7 +288,7 @@ curl -s http://localhost:8000/api/score/specs/hello-devx | jq '{name, version, s
 
 > ✅ **Checkpoint**: The Score service holds your `hello-devx` spec.
 >
-> The service does **not** appear in the Backstage catalog at v1.2.0. Backstage
+> The service does **not** appear in the Backstage catalog at v1.5.0. Backstage
 > reads `catalog-info.yaml` files from registered locations, and the Score
 > service doesn't write to it. The catalog you toured in Step 3 is the worked example.
 
@@ -296,7 +296,7 @@ curl -s http://localhost:8000/api/score/specs/hello-devx | jq '{name, version, s
 
 ## Step 6 — Push the Coder Template (Optional, not run for real)
 
-> This step was not run for the v1.2.0 check: it needs the `coder` CLI installed
+> This step was not run for the v1.5.0 check: it needs the `coder` CLI installed
 > and logged in (`coder login $CODER_ACCESS_URL`), and the template's
 > `main.tf` has `# VERIFY` comments a person must review first (see
 > `docs/coder-guide.md` in uFawkesDevX). Treat it as a pointer, not a verified step.
@@ -406,8 +406,6 @@ docker network rm fawkes-net
 | `cookiecutter: command not found` | Cookiecutter not installed | `pipx install cookiecutter`, then open a new shell |
 | `error: externally-managed-environment` | Your system's Python doesn't allow `pip install` | Use `pipx install cookiecutter` |
 | Score service returns 400 `Invalid Score specification` | The body fails the `score.dev/v1b1` schema, or isn't JSON | Post JSON as in Step 5.1; check `details` in the response |
-| Score service returns 400 `Plugin example-validator validation failed` | The spec has no `metadata.annotations` | Add an annotation, as in Step 5.1 |
-| `make check-gid` fails with `No such file or directory` | Docker Desktop for Mac and Colima have no host `docker.sock` to read | Use the `docker run ... stat` command in Step 1 |
 
 ---
 
