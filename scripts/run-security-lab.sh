@@ -35,8 +35,8 @@ elif step == "ping":
     text = text.replace("import Flask, jsonify", "import Flask, jsonify, request")
     code.write_text(text.replace("if __name__", (work / "ping.py").read_text() + "\n\nif __name__"))
 elif step == "fix-ping":
-    text = code.read_text().replace('f"ping -c 1 {host}", shell=True', '["ping", "-c", "1", "--", host]')
-    code.write_text(text)
+    text = code.read_text().replace('f"ping -c 1 {host}"', '["ping", "-c", "1", "--", host]')
+    code.write_text(re.sub(r"shell=True,\s*", "", text))
 elif step == "upgrade":
     # Step 3, one right answer: the highest version among the fixes in the report.
     versions = [v.strip() for v in sys.stdin.read().replace(",", "\n").split("\n") if v.strip()]

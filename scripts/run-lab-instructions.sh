@@ -30,7 +30,7 @@ script="$(mktemp)"
 trap 'rm -f "${script}"' EXIT
 
 awk -v q="'" '
-  /^## / && !inblock { heading = substr($0, 4) }
+  /^## / && !inblock { heading = substr($0, 4); gsub(q, "", heading) }
   /^```bash[[:space:]]*$/ && !inblock {
     inblock = 1; n++
     print "printf \"\\n=== %s (block " n ") ===\\n\" " q heading q

@@ -34,7 +34,7 @@ other one stays as it is:
 
 ```bash
 cd ~/dojo-labs
-git clone -q --branch v3.1.1 --depth 1 https://github.com/uFawkes/uFawkesPipe.git uFawkesPipe-3.1.1
+git -c advice.detachedHead=false clone -q --branch v3.1.1 --depth 1 https://github.com/uFawkes/uFawkesPipe.git uFawkesPipe-3.1.1
 python3 -c "import yaml" && echo "PyYAML is there"
 ```
 
@@ -64,7 +64,7 @@ stages:
     enabled: true
     commands:
       - language: python
-        cmd: pip install -q ruff && ruff check .
+        cmd: pip install -q ruff==0.17.8 && ruff check .
   test:
     enabled: true
     commands:
@@ -88,7 +88,8 @@ run() {
 run && echo "PIPELINE PASSED" || echo "PIPELINE STOPPED"
 ```
 
-**Expected**: output from `lint`, `dependency-scan` and `test`, then `PIPELINE PASSED`.
+**Expected**: output from `lint`, `dependency-scan` and `test`, then `PIPELINE PASSED`. A few
+warnings about a `when` block are normal here.
 
 Save this version:
 
@@ -189,7 +190,7 @@ The scan so far looks at libraries and passwords, not at what your own code does
 which knows risky patterns in Python. In `.fawkespipe.yml`, change the `lint` command to:
 
 ```yaml
-        cmd: pip install -q ruff bandit && ruff check . && bandit -q -r src --severity-level medium
+        cmd: pip install -q ruff==0.17.8 bandit==1.9.4 && ruff check . && bandit -q -r src --severity-level medium
 ```
 
 ```bash
@@ -228,8 +229,9 @@ Flask import:
 @app.route("/ping")
 def ping():
     host = request.args.get("host", "localhost")
+    command = f"ping -c 1 {host}"
     result = subprocess.run(
-        f"ping -c 1 {host}", shell=True, capture_output=True, text=True
+        command, shell=True, check=False, capture_output=True, text=True
     )
     return jsonify(output=result.stdout)
 ```
