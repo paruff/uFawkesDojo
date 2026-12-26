@@ -16,14 +16,18 @@ agent="$(grep -m1 '^bash .*reconcile\.sh ' "$DOJO_DIR/$lab/instructions.md")"
 
 # What the text asks for between two blocks. The numbers are the order of the bash blocks in
 # instructions.md, so update them if a block is added or removed.
-export AFTER_BLOCK_1="(cd '$DOJO_DIR' && exec $agent) > '$agent_log' 2>&1 &
-AGENT=\$!
+start="(cd '$DOJO_DIR' && exec $agent) >> '$agent_log' 2>&1 &
+AGENT=\$!"
+stop="kill \$AGENT; wait \$AGENT || true"
+export AFTER_BLOCK_1="$start
 trap 'kill \$AGENT 2> /dev/null || true' EXIT
 for _ in \$(seq 60); do curl -sf http://localhost:8093/ > /dev/null && break; sleep 1; done"
 export AFTER_BLOCK_2="sed -i 's/Version one/Version two/' '$file'"
-export AFTER_BLOCK_7="sed -i 's/Version two/Verzion three/' '$file'"
+export AFTER_BLOCK_6="$stop"
+export AFTER_BLOCK_7="$start"
+export AFTER_BLOCK_8="sed -i 's/Version two/Verzion three/' '$file'"
 # Step 6, one right answer
-export AFTER_BLOCK_9="cat >> '$file' <<'EOY'
+export AFTER_BLOCK_10="cat >> '$file' <<'EOY'
   status:
     image: hashicorp/http-echo:1.0.0
     command: [\"-listen=:5678\", \"-text=All good\"]
@@ -33,7 +37,7 @@ git -C environment commit -q -am 'Run a status app too'
 git -C environment push -q
 sleep 15
 curl -s http://localhost:8094/"
-export AFTER_BLOCK_10="kill \$AGENT; wait \$AGENT || true
+export AFTER_BLOCK_11="$stop
 bash '$DOJO_DIR/$lab/validate.sh' > /dev/null && echo 'check passed without an agent' || echo 'check fails without an agent'"
 
 echo "== the lab's check before a learner has done anything"
@@ -54,11 +58,11 @@ expect() { # <wanted> <got> <what it shows>
     fail=1
   fi
 }
-# What the app showed, in order, leaving out what depends on who is quicker.
-shown=$(grep -E '^(Version|Verzion|All good)' "$transcript" | paste -sd, -)
-expect "Version one,Version one,Version one,Version two,Version two,Version two,Verzion three,Version two,All good" \
-  "$(sed 's/\(,Version two\)\{3,5\},Verzion/,Version two,Version two,Version two,Verzion/' <<< "$shown")" "the app shows what the lab says, in order"
-expect 2 "$(grep -c "Put it back" "$agent_log" | awk '{print ($1 >= 2) ? 2 : $1}')" "the agent put it back after both changes by hand"
+# What the app showed, in order. "nothing answers" isn't in it: a quick agent can hide it.
+shown=$(grep -E '^(Version|Verzion|Changed|All good)' "$transcript" | paste -sd, -)
+expect "Version one,Version one,Version one,Version two,Version two,Changed by hand,Version two,Verzion three,Version two,All good" \
+  "$(sed 's/Version two,Version two,Version two,Changed/Version two,Version two,Changed/' <<< "$shown")" "the app shows what the lab says, in order"
+expect 2 "$(grep -c "Put it back" "$agent_log" | awk '{print ($1 >= 2) ? 2 : $1}')" "the agent put the app back after the learner removed it, and after the check did"
 expect 4 "$(grep -cE '^[0-9a-f]{7,}  .+  [0-9]{4}-[0-9]{2}-[0-9]{2}  ' "$transcript")" "four commits in the history"
 expect "Failed      : 0" "$(grep -E '^Failed +:' "$transcript" | head -1)" "the lab's own check passes"
 expect 1 "$before" "the check fails before the lab is done"

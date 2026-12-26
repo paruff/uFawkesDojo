@@ -80,7 +80,7 @@ bash white-belt/module-03-gitops-principles/lab-01/reconcile.sh ~/dojo-labs/gito
 09:30:09  Git is at 3f1c2a9 (Run version one). Applied it.
 ```
 
-Leave it running until the end of the lab. Back in your first terminal:
+Leave it running. Back in your first terminal:
 
 ```bash
 curl -s http://localhost:8093/
@@ -144,22 +144,30 @@ sleep 15
 curl -s http://localhost:8093/
 ```
 
-Now change it by hand instead, as someone might at 2 in the morning. This starts the app with
-a text that isn't in Git:
+**Expected**: `Version two` again. What runs had drifted away from what Git says, and the agent
+put it back. Its terminal says so. (If the agent was quick, you may not see `nothing answers`.)
+
+What if nobody is watching? Stop the agent: press `Ctrl+C` in its terminal. Then change the app
+by hand, as someone might at 2 in the morning. This starts it with a text that isn't in Git:
 
 ```bash
 sed 's/Version two/Changed by hand/' environment/compose.yaml \
   | docker compose -p dojo-gitops -f - up -d
 sleep 1
 curl -s http://localhost:8093/
-sleep 15
+```
+
+**Expected**: `Changed by hand`, and it stays like that. Git still says `Version two`, so anyone
+who reads Git is wrong about what runs, and doesn't know it.
+
+**Predict**, then start the agent again with the command from Step 2, and look:
+
+```bash
+sleep 10
 curl -s http://localhost:8093/
 ```
 
-**Expected**: both times you end up with `Version two` again. You may not even see
-`Changed by hand`, if the agent was quicker than you.
-
-What runs had drifted away from what Git says, and the agent put it back. Its terminal says so.
+**Expected**: `Version two`. Leave the agent running from here on.
 
 ✅ **Checkpoint**: write one sentence. A colleague fixes a problem by hand on a system like
 this one. What happens to their fix, and what should they have done?

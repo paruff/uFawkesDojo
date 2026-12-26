@@ -29,6 +29,8 @@ and DORA figures with no source, and promised failure rates and recovery times.
   it, because the loop is the lesson.
 - **A bare repository on the laptop** stands in for GitHub. No account, no network and no
   passwords. A commit that isn't pushed changes nothing, and the learner sees that.
+- **The agent is stopped for the change by hand.** With both working at once, their Compose
+  commands could collide, and one of our runs failed. It also shows what happens with no agent.
 - **A ready-made app**, `hashicorp/http-echo:1.0.0`, shows one line of text from the file in
   Git. It exists for Intel and Arm, and there is nothing to build.
 - **No uFawkes stack.** None of the ones White Belt uses has a GitOps agent, and the lab says
@@ -57,7 +59,7 @@ and DORA figures with no source, and promised failure rates and recovery times.
 | --- | --- | --- |
 | The lab runs as written | Every bash block runs in order on a clean machine | `scripts/run-gitops-lab.sh`, in Live Acceptance every night |
 | Only a push changes what runs | The app shows version one after the save and the commit, and version two after the push | The same script checks the order |
-| Drift is put back | The agent's log says so after a removal and after a change by hand | The same script |
+| Drift is put back | The agent's log says so after a removal. A change by hand stays while the agent is stopped, and goes when it starts again | The same script |
 | `git revert` takes a mistake back | The app shows version two again, and the history has four commits | The same script |
 | The check needs the learner's work, and a running agent | It fails without either | `validate.sh`, run before Step 1 and with the agent stopped |
 | A beginner can finish it | One person new to the Dojo completes it, with time and questions noted | Before learners are invited |
