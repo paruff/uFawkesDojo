@@ -5,7 +5,7 @@
 **Difficulty**: Beginner (basic Docker and command line knowledge required)
 **Runs against**: [uFawkesDevX v1.5.0](https://github.com/uFawkes/uFawkesDevX/releases/tag/v1.5.0) (Docker Compose)
 
-> **Run for real on 2026-11-21** against uFawkesDevX v1.2.0, Steps 1–5 and 7, on macOS with Colima and Docker. Step 6 (Coder template push) was not run: it needs the `coder` CLI, which this run did not have. The Coder server itself came up healthy.
+> **Run for real on 2026-11-21** against uFawkesDevX v1.2.0, Steps 1–5 and 7, on macOS with Colima and Docker. Step 6 (Coder template push) was not run: it needs the `coder` CLI, which this run did not have. The Coder server itself came up healthy. **On 2026-12-26** Steps 1, 2, 4 and 5 were run by script on Linux, against uFawkesDevX's `main` just before v1.5.0.
 
 ---
 
