@@ -35,7 +35,7 @@ LAB="$PWD/yellow-belt/module-08-artifact-management/lab-01"
 source "$LAB/lib.sh"
 
 docker run -d --name lab-registry -p 127.0.0.1:5001:5001 \
-  -e REGISTRY_HTTP_ADDR=:5001 -e REGISTRY_STORAGE_DELETE_ENABLED=true registry:3
+  -e REGISTRY_HTTP_ADDR=0.0.0.0:5001 -e REGISTRY_STORAGE_DELETE_ENABLED=true registry:3
 ```
 
 `lib.sh` sets a few names, such as `IMAGE`, and small helpers. Have a look at it, then make an
