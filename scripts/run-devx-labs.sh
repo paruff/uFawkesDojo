@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# scripts/run-devx-labs.sh — the student half of White Belt 1 and 4, scripted,
-# then each lab's validate.sh. Needs a running uFawkesDevX stack (the labs'
-# Step 1-2) with a checkout at $UFDEVX_DIR (default ~/dojo-labs/uFawkesDevX), and
-# docker, jq, curl, cookiecutter. The nightly runs it (live-acceptance.yml).
+# scripts/run-devx-labs.sh — White Belt 1 and 4 on a running uFawkesDevX stack
+# (Module 1, Steps 1-2), then each lab's validate.sh. The nightly runs it
+# (live-acceptance.yml). Needs docker, jq, curl, cookiecutter, a Git name and email,
+# uFawkesDevX in ~/dojo-labs, and for Module 4 uFawkesObs there too, set up as in
+# Module 2. Module 4 also expects this repo at /path/to/uFawkesDojo, its example path.
 #
-# It repeats the commands in the two instructions.md files, so change them
-# together. Browser-only steps and Module 1 Step 6 (needs the `coder` CLI) are
-# not covered; validate.sh does not check them either.
+# Module 1 repeats the commands in its instructions.md, so change them together.
+# Module 4 runs its instructions.md itself. Browser-only steps and Module 1 Step 6
+# (needs the `coder` CLI) are not covered.
 set -euo pipefail
 
 UFDEVX_DIR="${UFDEVX_DIR:-$HOME/dojo-labs/uFawkesDevX}"
@@ -23,29 +24,40 @@ scaffold() { # <Name> <slug>
 
 echo "== White Belt 1: scaffold hello-devx and register it"
 scaffold "Hello DevX" hello-devx
-"${YQ[@]}" -o=json '.metadata.annotations."dojo/lab" = "white-belt-01"' < "$UFDEVX_DIR/hello-devx/score.yaml" | post > /dev/null
+"${YQ[@]}" -o=json . < "$UFDEVX_DIR/hello-devx/score.yaml" | post > /dev/null
 
-echo "== White Belt 4: scaffold, register, trigger the pipeline webhook, run the app's tests and health"
-scaffold "My First App" my-first-app
-"${YQ[@]}" -o=json '.metadata.annotations."dojo/lab" = "white-belt-04"' < "$UFDEVX_DIR/my-first-app/score.yaml" | post > /dev/null
-curl -sf -X POST "${GATEWAY_URL}/webhooks/score/pipeline/trigger" -H "Content-Type: application/json" \
-  -d '{"workload":"my-first-app","action":"deploy"}' > /dev/null
-docker run --rm -v "$UFDEVX_DIR/my-first-app":/app -w /app python:3.12-slim sh -c \
-  'pip install -q -r requirements.txt pytest && python -m pytest -q'
-docker rm -f my-first-app > /dev/null 2>&1 || true
-docker run -d --rm --name my-first-app -v "$UFDEVX_DIR/my-first-app":/app -w /app -p 8090:8080 python:3.12-slim sh -c \
-  'pip install -q -r requirements.txt && python src/app.py' > /dev/null
-trap 'docker rm -f my-first-app > /dev/null 2>&1 || true' EXIT
-for _ in $(seq 1 30); do curl -sf http://localhost:8090/health && break || sleep 2; done
-echo
-[ "$(curl -sf http://localhost:8090/health | jq -r .status)" = "ok" ] || {
-  echo "app /health is not ok" >&2
-  exit 1
-}
-
-echo "== validate.sh for each lab"
 fail=0
-for lab in module-01-what-is-idp module-04-first-deployment; do
-  bash "$DOJO_DIR/white-belt/$lab/lab-01/validate.sh" || fail=1
-done
+bash "$DOJO_DIR/white-belt/module-01-what-is-idp/lab-01/validate.sh" || fail=1
+
+echo "== White Belt 4: every command in the lab, in order; it runs its own validate.sh"
+# What the prose asks for between two blocks. The numbers are the order of the bash blocks in
+# instructions.md, so update them if a block is added or removed.
+app="$UFDEVX_DIR/my-first-app"
+rm -rf "$app"
+export AFTER_BLOCK_6="sed -i 's/My First App is running/Version two is running/' '$app/src/app.py'"
+export AFTER_BLOCK_8="sed -i 's/^app = Flask.*/&\nGREETING = os.environ[\"GREETING\"]/' '$app/src/app.py'
+echo 'GREETING=hello' >> '$app/deploy/staging.env'"
+# Step 8, one right answer: give production the setting too, then release it.
+export AFTER_BLOCK_12="echo 'GREETING=hello' >> '$app/deploy/production.env'
+git -C '$app' commit -q -am 'Give production a greeting'
+make deploy APP=my-first-app ENV=staging && make deploy APP=my-first-app ENV=production
+sleep 20"
+transcript="$(mktemp)"
+"$DOJO_DIR/scripts/run-lab-instructions.sh" \
+  "$DOJO_DIR/white-belt/module-04-first-deployment/lab-01/instructions.md" 2>&1 | tee "$transcript"
+
+echo "== what the lab tells the learner to expect"
+expect() { # <text or pattern> <what it shows>
+  if grep -qE -- "$1" "$transcript"; then echo "ok   $2"; else
+    echo "FAIL $2 (looked for: $1)" >&2
+    fail=1
+  fi
+}
+expect '"message":"Version two is running"' "production shows version two"
+expect "KeyError: 'GREETING'" "the broken release prints its reason"
+expect '^make stopped with exit code' "the broken release fails in production"
+expect '^production does not answer' "production is down after it"
+expect '^dora_deployment_frequency_per_week\{team_id="local/my-first-app".*\} 0\.7' "0.7 deployments a week"
+expect '^dora_cfr_pct\{team_id="local/my-first-app".*\} 0\.25$' "a 25% change failure rate"
+expect '^Failed +: 0' "the lab's own check passes"
 exit "$fail"

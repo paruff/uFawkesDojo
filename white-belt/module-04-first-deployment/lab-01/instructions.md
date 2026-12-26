@@ -1,187 +1,255 @@
-# Lab 01: Your First Deployment with uFawkesDevX
+# Lab 01: Release, Break and Recover Your Own App
 
-**Module**: White Belt — Module 4: Your First Deployment
-**Estimated Time**: 20 minutes
-**Difficulty**: Beginner (Modules 1-3 complete required)
-**Runs against**: [uFawkesDevX v1.2.0](https://github.com/paruff/uFawkesDevX/releases/tag/v1.2.0) (Docker Compose)
+**Module**: White Belt, Module 4: Your First Deployment
+**Estimated Time**: 45 minutes (a guess until learners have timed it)
+**Difficulty**: Beginner (Modules 1 to 3 done)
+**Runs against**: [uFawkesDevX v1.5.0](https://github.com/uFawkes/uFawkesDevX/releases/tag/v1.5.0) and [uFawkesObs v1.0.0](https://github.com/uFawkes/uFawkesObs/releases/tag/v1.0.0) (Docker Compose)
 
-> **Run for real on 2026-11-21** against uFawkesDevX v1.2.0 (the Module 1 stack). This lab no longer uses the Backstage Scaffolder (it fails on v1.2.0), a Woodpecker pipeline or a Coder workspace: none of them can be driven from this stack alone. The pipeline here is the Score service's trigger record; a real build runs in uFawkesPipe (Yellow Belt).
+You'll put your own app into production on your laptop, change it, break it, and bring it
+back. Then you'll read the DORA metrics your own releases made.
 
----
-
-## Objectives
-
-By the end of this lab you will have:
-
-1. Created a new service (`my-first-app`) from the Python Flask golden path template
-2. Registered its Score spec and triggered the pipeline webhook
-3. Read the recorded pipeline run from the Score API
-4. Ran the application's tests and checked its health endpoint in a container
+"Production" here is a second copy of the app, with its own settings and its own port. The
+steps are the ones a team uses. The scale is not.
 
 ---
 
-## Why This Lab Uses uFawkesDevX
+## Before you start: three questions from earlier modules
 
-This lab runs against **uFawkesDevX** — the Developer Experience plane — because it provides a complete deployment workflow in Docker Compose:
+Write your answers down without looking back. The answers are at the end.
 
-- **Golden-path templates** (Cookiecutter) create services
-- **Score Service** validates workload specs and records pipeline triggers
-- **uFawkesPipe (Woodpecker)** runs the real CI/CD in its own stack: lint → test → build → push
-- **No Kubernetes required** — runs on your laptop
-
-This demonstrates the full deployment workflow without cluster complexity.
+1. Module 1: what does the Score service do with a `score.yaml`?
+2. Module 2: a team deployed ten times and one deploy failed. What is the change failure rate?
+3. Module 3: what does it mean that Git is the source of truth?
 
 ---
 
-## Prerequisites
+## Step 1: Start both stacks (5 minutes)
 
-**Required**: uFawkesDevX v1.2.0 running from Module 1
+You need the uFawkesDevX folder from Module 1 and the uFawkesObs folder from Module 2. The
+commands below expect both in `~/dojo-labs`. If yours are somewhere else, change the paths.
 
 ```bash
-# Verify your stack is still running
+cd ~/dojo-labs/uFawkesObs
+make up-dora
+
 cd ~/dojo-labs/uFawkesDevX
+make up
 make status
 ```
 
-**Expected**: All 5 services healthy (coder, backstage, score-service, plugin-manager, gateway)
+**Expected**: every service in the last table says `(healthy)`.
 
-**Required**: Module 3 completed
+You also need Git to know your name, because every release here is a commit:
 
-**Tools required** (already installed from Module 1):
-- `curl` — HTTP client
-- `jq` — JSON processor
-- `git` — version control
-- `cookiecutter` — `pipx install cookiecutter`
-- `docker` — runs `yq` and the app's container
+```bash
+git config --global user.name
+git config --global user.email
+```
 
----
-
-## Step 0 — Read the Theory First (if you haven't)
-
-This lab assumes you've read the [Module 4 theory](../README.md#theory-summary-15-minutes)
-up through "Golden Path Templates". You should be able to name the four stages
-of the uFawkesDevX deployment workflow and identify the components.
+If either prints nothing, set it with `git config --global user.name "Your Name"`, and the
+same for `user.email`.
 
 ---
 
-## Step 1 — Scaffold the Service (3 minutes)
+## Step 2: Make an app and commit it (5 minutes)
 
 ```bash
 cd ~/dojo-labs/uFawkesDevX
-
 cookiecutter templates/python-flask-app --no-input \
   project_name="My First App" \
-  project_slug="my-first-app" \
-  language="python" \
-  registry_namespace="dojo"
+  project_slug="my-first-app"
 
-cd my-first-app
+git -C my-first-app init -q -b main
+git -C my-first-app add .
+git -C my-first-app commit -q -m "First version"
+git -C my-first-app log --oneline
 ```
 
-### Examine the key files
+**Expected**: one line, with a short code and `First version`. That code names this exact
+version of your app. You'll see it again.
+
+Look at the three files a release is made from:
 
 ```bash
-cat score.yaml                       # Score workload spec: declarative desired state
-cat .fawkespipe.yml                  # uFawkesPipe CI/CD contract
-cat .devcontainer/devcontainer.json  # Coder devcontainer definition
-cat Dockerfile                       # Container build
-cat src/app.py                       # Application code
-cat tests/test_app.py                # Tests
-head -30 README.md
+cat my-first-app/src/app.py
+cat my-first-app/score.yaml
+cat my-first-app/deploy/staging.env my-first-app/deploy/production.env
 ```
 
-**Key observations**:
-- `score.yaml` declares the workload (containers, variables, service ports)
-- `.fawkespipe.yml` defines `lint` and `test` stages, then a Cloud Native Buildpacks build (`paketobuildpacks/builder-jammy-base`) pushing to `ghcr.io/dojo/my-first-app`
-- `src/app.py` serves `/` and `/health`
+- `src/app.py` is the app. `/` shows a message, and `/health` says whether it's working.
+- `score.yaml` says what the app needs to run, without saying how.
+- `deploy/` has one settings file for each environment. Only the port differs so far.
 
 ---
 
-## Step 2 — Submit the Score Spec and Trigger the Pipeline (5 minutes)
+## Step 3: Deploy it, first to staging, then to production (5 minutes)
 
-### 2.1 Submit the spec
-
-The Score API takes JSON, and a plugin rejects specs without
-`metadata.annotations`, so convert `score.yaml` and add one on the way:
+This step is a worked example. Run it, then read what happened.
 
 ```bash
-docker run --rm -i mikefarah/yq:4 -o=json '.metadata.annotations."dojo/lab" = "white-belt-04"' < score.yaml \
-  | curl -s -X POST http://localhost:8000/api/score/specs \
-      -H "Content-Type: application/json" -d @- | jq '{name, version, status}'
+cd ~/dojo-labs/uFawkesDevX
+export DORA_INGESTION_URL=http://localhost:8088
+
+make deploy APP=my-first-app ENV=staging
+make deploy APP=my-first-app ENV=production
 ```
 
-**Expected response**: `{"name": "my-first-app", "version": 1, "status": "validated"}`
+**Expected**, with your own code in place of `3f1c2a9b7d10`:
 
-### 2.2 Trigger the pipeline webhook
+```text
+Building my-first-app:3f1c2a9b7d10
+Deploying my-first-app:3f1c2a9b7d10 to staging
+staging is healthy: my-first-app 3f1c2a9b7d10 at http://localhost:8091 (2s)
+Deploying my-first-app:3f1c2a9b7d10 to production
+production is healthy: my-first-app 3f1c2a9b7d10 at http://localhost:8092 (2s)
+```
 
-The Score service exposes a webhook the platform calls when a workload changes.
-Call it yourself:
+"Building" appears once. Both environments run the same image, so what you tried in staging
+is what production got:
 
 ```bash
-curl -s -X POST http://localhost:8000/webhooks/score/pipeline/trigger \
-  -H "Content-Type: application/json" \
-  -d '{"workload":"my-first-app","action":"deploy"}' | jq .
+docker ps --filter name=my-first-app --format '{{.Image}}  {{.Ports}}'
+curl -s http://localhost:8092/
 ```
 
-**Expected response**: HTTP 202 with `"message": "Pipeline triggered"` and a `pipelineRun` whose `status` is `running`.
-
-### 2.3 Read the pipeline run
-
-```bash
-sleep 6
-curl -s http://localhost:8000/api/score/pipelines/my-first-app | jq '.pipelines[] | {id, workload, action, status}'
+```text
+  one commit ──▶ one image ──┬──▶ staging     deploy/staging.env     localhost:8091
+                             └──▶ production  deploy/production.env  localhost:8092
 ```
 
-**Expected output**: your run, `status` now `completed`.
+For each deploy, `make deploy` built an image from the commit (or reused it), asked the
+Score service to turn `score.yaml` into a Compose file, started it with that environment's
+settings, and waited for `/health` to answer.
 
-> **What this is, and is not**: the Score service records the run and marks it
-> completed after a few seconds. It does not build anything. The real pipeline
-> (lint → test → build → push, as `.fawkespipe.yml` describes) runs in
-> uFawkesPipe's Woodpecker, a separate stack you set up in Yellow Belt.
-
-> ✅ **Checkpoint**: `my-first-app` is registered and has a recorded pipeline run.
+✅ **Checkpoint**: <http://localhost:8092> shows `My First App is running`.
 
 ---
 
-## Step 3 — Run the App and Its Tests (5 minutes)
+## Step 4: Change it (5 minutes)
 
-You'll do by hand what the pipeline's `test` stage and a workspace would do,
-in a throwaway Python container.
+Open `my-first-app/src/app.py` in your editor. Change the message in `index()` from
+`My First App is running` to `Version two is running`, and save.
 
-### 3.1 Run the tests
-
-```bash
-cd ~/dojo-labs/uFawkesDevX/my-first-app
-docker run --rm -v "$PWD":/app -w /app python:3.12-slim sh -c \
-  'pip install -q -r requirements.txt pytest && python -m pytest -q'
-```
-
-**Expected output**: `2 passed`
-
-### 3.2 Run the app and check its health
+**Predict before you run this**: you haven't committed the change. What will staging show?
 
 ```bash
-docker run -d --rm --name my-first-app -v "$PWD":/app -w /app -p 8090:8080 python:3.12-slim sh -c \
-  'pip install -q -r requirements.txt && python src/app.py'
-
-sleep 12
-curl -s http://localhost:8090/health
+make deploy APP=my-first-app ENV=staging
+curl -s http://localhost:8091/
 ```
 
-**Expected response**: `{"status":"ok"}`
-
-(Port 8090 avoids clashing with anything on 8080. The app listens on `PORT`, default 8080, inside the container.)
+Were you right? `make deploy` releases commits, not unsaved work, so anyone can tell what is
+running. Now commit it and release it properly:
 
 ```bash
-docker rm -f my-first-app
+git -C my-first-app commit -q -am "Say version two"
+
+make deploy APP=my-first-app ENV=staging
+make deploy APP=my-first-app ENV=production
+curl -s http://localhost:8092/
 ```
 
-> ✅ **Checkpoint**: The app passes its tests and answers `/health`.
-> The full workflow: Template → Spec → Pipeline trigger → Running app.
+✅ **Checkpoint**: production shows `Version two is running`.
 
 ---
 
-## Step 5 — Run the Validation Script
+## Step 5: Break it (10 minutes)
+
+Two edits, as a colleague in a hurry might make them.
+
+1. In `my-first-app/src/app.py`, add this line right under `app = Flask(__name__)`:
+
+   ```python
+   GREETING = os.environ["GREETING"]
+   ```
+
+2. In `my-first-app/deploy/staging.env`, add this line at the end:
+
+   ```text
+   GREETING=hello
+   ```
+
+**Predict**: write down what will happen in staging, and what will happen in production.
+
+```bash
+git -C my-first-app commit -q -am "Read a greeting from the settings"
+
+make deploy APP=my-first-app ENV=staging
+```
+
+Staging first, as before. Then production:
+
+```bash
+make deploy APP=my-first-app ENV=production || echo "make stopped with exit code $?"
+curl -s http://localhost:8092/ || echo "production does not answer"
+```
+
+Read the last lines it printed. They hold the reason, and the way back.
+
+✅ **Checkpoint**: staging answers on port 8091, and production doesn't answer on 8092.
+Before you go on, write one sentence: why did staging pass and production fail?
+
+---
+
+## Step 6: Recover it (5 minutes)
+
+Your users are waiting, so bring back the last version that worked. Finding the bug can come
+later. That version is one commit back:
+
+```bash
+GOOD=$(git -C my-first-app rev-parse --short=12 HEAD~1)
+make deploy APP=my-first-app ENV=production VERSION="$GOOD"
+curl -s http://localhost:8092/
+```
+
+✅ **Checkpoint**: production shows `Version two is running` again.
+
+It took seconds, because the image, the spec and the settings of that commit were all still
+there. Nothing had to be rebuilt or remembered.
+
+---
+
+## Step 7: Read the metrics your releases made (5 minutes)
+
+In Module 2 you typed the deployment events yourself. This time `make deploy` sent one for
+every production deploy. Staging sends none, because its deploys don't reach users.
+
+You deployed to production four times. **Predict** the change failure rate, then look:
+
+```bash
+sleep 20
+curl -s http://localhost:8088/metrics | grep 'team_id="local/my-first-app"'
+```
+
+**Expected**, among other lines:
+
+```text
+dora_deployment_frequency_per_week{team_id="local/my-first-app",...} 0.7
+dora_cfr_pct{team_id="local/my-first-app",...} 0.25
+```
+
+- **Change failure rate**: one of four deploys failed, so 0.25, or 25%.
+- **Deployment frequency**: three good deploys in the last 30 days, written as a weekly rate.
+- **Lead time** and **recovery time** are there too. Yours are minutes, because you
+  committed, released and recovered within this lab. A real team's are not.
+
+These numbers describe one lab. They show where such numbers come from, and say nothing
+about how good you are.
+
+---
+
+## Step 8: Finish the job yourself (5 minutes)
+
+Production is back, but the new version still can't run there. Fix it, with no commands from
+us this time:
+
+- Production has to answer again with your newest commit, not the older one.
+- Release it to staging first.
+
+If you're stuck, compare the two files in `my-first-app/deploy/`.
+
+---
+
+## Step 9: Check your work
 
 ```bash
 # From your uFawkesDojo checkout
@@ -189,86 +257,65 @@ cd /path/to/uFawkesDojo
 bash white-belt/module-04-first-deployment/lab-01/validate.sh
 ```
 
-**Expected output** (all checks pass):
-
-```
-[INFO] Starting White Belt Module 04 Lab 01 validation...
-
-[✓] Prerequisites: docker, docker compose, git, curl, jq, cookiecutter installed
-[✓] uFawkesDevX Stack: all 5 services healthy (coder, backstage, score-service, plugin-manager, gateway)
-[✓] Backstage Catalog: systems: developer-control-plane ufawkes-obs ufawkes-pipe ufawkes-sec
-[✓] Scaffolded Service: my-first-app has score.yaml and .fawkespipe.yml
-[✓] Score Spec Submit: my-first-app is registered (version 1)
-[✓] Pipeline Trigger: my-first-app has 1 recorded pipeline run(s)
-
-==========================================
-Total Tests : 6
-Passed      : 6
-Failed      : 0
-
-[✓] All tests passed! ✅
-
-🎉 Congratulations! You've completed White Belt Module 4 Lab 01.
-   You've taken your first app from template to a registered, tested service.
-   You're ready for the White Belt Assessment!
-```
+**Expected**: `Passed : 6`, `Failed : 0`. Each line that fails says what to do next.
 
 ---
 
-## Clean Up
+## Think about it
 
-When you are done with the lab:
+Write a few sentences. No script checks them.
+
+1. Why did staging pass and production fail, although both ran the same image?
+2. What could catch this before production does?
+3. You went back to the older version before looking for the bug. When would that be the
+   wrong choice?
+
+**Compare with ours, after you've written yours:**
+
+1. The image was the same, but the settings weren't. The new code needs `GREETING`, and only
+   `deploy/staging.env` had it.
+2. A check that both settings files hold the same names. Or code that starts with a sensible
+   default and says so. Another look at the change before it's merged could help too.
+3. When going back is worse than the bug. If the new version had already changed the
+   database, the old one might not be able to read it.
+
+**Answers to the first three questions**: 1. It checks the file against the Score schema, and
+can turn it into a Compose file. 2. 10%, one in ten. 3. What's in Git is what should be
+running, so you change the system by changing Git.
+
+---
+
+## Clean up
+
+This was the last lab that uses these stacks in White Belt. Stop your app, then the stacks:
 
 ```bash
-# Remove the spec from the Score service (optional)
-curl -s -X DELETE http://localhost:8000/api/score/specs/my-first-app
+docker compose -p my-first-app-staging down
+docker compose -p my-first-app-production down
 
-# Remove the scaffolded service (optional)
-rm -rf ~/dojo-labs/uFawkesDevX/my-first-app
+cd ~/dojo-labs/uFawkesDevX && make stop
+cd ~/dojo-labs/uFawkesObs && docker compose --profile core --profile dora down
 ```
+
+Keep both folders: Yellow Belt uses uFawkesDevX's templates again.
 
 ---
 
 ## Troubleshooting
 
 | Problem | Cause | Fix |
-|---------|-------|-----|
-| Score API returns 400 `Invalid Score specification` | Body fails the schema, or isn't JSON | Post through the `yq` pipe in Step 2.1; read `details` |
-| Score API returns 400 `Plugin example-validator validation failed` | No `metadata.annotations` | Add the annotation as in Step 2.1 |
-| `pipelines` list is empty | Trigger not sent, or wrong workload name | Redo Step 2.2 with `"workload":"my-first-app"` |
-| `curl: (7)` on port 8090 | The app is still installing Flask | Wait 10 more seconds; `docker logs my-first-app` |
-| `docker: port is already allocated` on 8090 | Another service holds it | Change the left side of `-p 8090:8080` |
+| --- | --- | --- |
+| `No rule to make target 'deploy'` | Your uFawkesDevX is older than v1.5.0 | In that folder: `git fetch --depth 1 origin tag v1.5.0 && git checkout v1.5.0`, then `make build && make up` |
+| `my-first-app is not a Git repository yet` | Step 2's `git init` didn't run | Run Step 2's second half again |
+| `Author identity unknown` | Git doesn't know your name | Set `user.name` and `user.email`, as in Step 1 |
+| `the Score service isn't running` | uFawkesDevX is stopped | `make up` in the uFawkesDevX folder |
+| `address already in use` on 8091 or 8092 | Something else has the port | Change `HOST_PORT` in that environment's file, commit, and deploy again. Use your port wherever the lab says 8091 or 8092 |
+| `Warning: http://localhost:8088 didn't take the event` | uFawkesObs isn't up | `make up-dora` in the uFawkesObs folder. The deploy itself worked |
+| No lines for `local/my-first-app` in Step 7 | `DORA_INGESTION_URL` wasn't set, or you opened a new terminal | Run the `export` line from Step 3, then deploy to production again |
+| Your numbers differ from Step 7 | You deployed to production more or fewer times | Nothing is broken. Count your deploys and work out the rate |
+| `destination ... already exists` in Step 2 | You did this lab before | `rm -rf my-first-app`, then run Step 2 again |
 
 ---
 
-## Retrieval Check (Answer Without Looking Back)
-
-Write your answers down — the act of writing (not just thinking) strengthens retention.
-
-1. What are the stages of the workflow you ran in this lab?
-2. Which component validates the `score.yaml` and triggers the pipeline?
-3. What does the `.fawkespipe.yml` file define?
-4. Which file tells Coder how to build the workspace container?
-5. Does the Score service build your image? What does?
-
-(Suggested answers: 1 = template → Score spec → pipeline trigger → running app; 2 = Score Service; 3 = uFawkesPipe CI/CD contract (lint, test, build); 4 = .devcontainer/devcontainer.json; 5 = no, it only records the trigger; uFawkesPipe's Woodpecker builds)
-
----
-
-## Reference: What You Built
-
-| File | Purpose |
-|------|---------|
-| `score.yaml` | Score workload spec (declarative desired state) |
-| `.fawkespipe.yml` | uFawkesPipe CI/CD contract |
-| `.devcontainer/devcontainer.json` | Coder workspace definition (not exercised in this lab) |
-| `Dockerfile` | CNB-based container build |
-| `src/app.py` | Flask app with `/health` endpoint |
-| `tests/test_app.py` | Pytest suite |
-| `README.md` | TechDocs source |
-
-You've now experienced the uFawkesDevX workflow from template to a registered, tested, running application. In Yellow Belt you'll run the real pipeline in uFawkesPipe.
-
----
-
-➡️ **Next**: Return to [Module 4 README](../README.md), then prepare for the **White Belt Assessment**!
+➡️ **Next**: back to the [Module 4 README](../README.md). In Module 5, a pipeline runs the
+checks for you.

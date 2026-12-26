@@ -79,7 +79,7 @@ This lab walks you through starting the uFawkesDevX platform, exploring the Back
 catalog, and scaffolding a new service (`hello-devx`) using the Fawkes golden path
 template. You will register the service with the Score service API and verify it there.
 
-**Runs against**: [uFawkesDevX v1.2.0](https://github.com/paruff/uFawkesDevX/releases/tag/v1.2.0) (Docker Compose), not `fawkes`/Kubernetes
+**Runs against**: [uFawkesDevX v1.5.0](https://github.com/uFawkes/uFawkesDevX/releases/tag/v1.5.0) (Docker Compose), not `fawkes`/Kubernetes
 
 > **Run for real on 2026-11-21** against uFawkesDevX v1.2.0; see the lab for what is and is not covered.
 

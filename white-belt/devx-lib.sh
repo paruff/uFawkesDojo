@@ -1,6 +1,7 @@
 #!/bin/bash
 # Shared checks for the uFawkesDevX labs (White Belt 1 and 4). White Belt 3 uses only
-# the reporting functions. Sourced by each lab's validate.sh; not run on its own. Pinned stack: uFawkesDevX v1.2.0.
+# the reporting functions. Sourced by each lab's validate.sh; not run on its own.
+# Pinned stack: uFawkesDevX v1.5.0.
 #
 # Env overrides: GATEWAY_URL, BACKSTAGE_URL, CODER_URL, UFDEVX_DIR.
 

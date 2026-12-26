@@ -3,9 +3,9 @@
 **Module**: Yellow Belt — Module 5: CI Fundamentals
 **Estimated Time**: about 45 minutes (an estimate, not timed; the first run pulls container images)
 **Difficulty**: Intermediate (White Belt complete required)
-**Runs against**: uFawkesPipe v2.0.1 and uFawkesDevX v1.2.0 (Docker Compose)
+**Runs against**: uFawkesPipe v2.0.1 and uFawkesDevX v1.5.0 (Docker Compose)
 
-> **Last run for real**: 2026-11-20, every step below, against uFawkesPipe v2.0.0 (Woodpecker 3.20.1) and uFawkesDevX v1.0.1. Where the platform behaves differently from what you might expect, the step says so. The versions pinned above run the same pipeline: uFawkesPipe v2.0.1 changes no file the lab uses (`compose.yaml`, `Makefile` and the generator are the same as in v2.0.0), and the uFawkesDevX v1.2.0 app template differs from v1.0.1 by one comment in `src/app.py`. Generating this lab's pipeline with both uFawkesPipe versions gave the same file (2026-12-25). The runs in Woodpecker were not repeated on the pinned versions.
+> **Last run for real**: 2026-11-20, every step below, against uFawkesPipe v2.0.0 (Woodpecker 3.20.1) and uFawkesDevX v1.0.1. Where the platform behaves differently from what you might expect, the step says so. The versions pinned above run the same pipeline: uFawkesPipe v2.0.1 changes no file the lab uses (`compose.yaml`, `Makefile` and the generator are the same as in v2.0.0), and the uFawkesDevX v1.5.0 app template differs from v1.0.1 by one comment in `src/app.py` and a `deploy/` folder this lab doesn't use. Generating this lab's pipeline with both uFawkesPipe versions gave the same file (2026-12-25). The runs in Woodpecker were not repeated on the pinned versions.
 
 ---
 
@@ -40,7 +40,7 @@ If port 8000 is taken by something else (a Docker container or an `ssh` tunnel o
 ```bash
 mkdir -p ~/dojo-labs && cd ~/dojo-labs
 git clone --branch v2.0.1 --depth 1 https://github.com/paruff/uFawkesPipe.git
-git clone --branch v1.2.0 --depth 1 https://github.com/paruff/uFawkesDevX.git   # skip it if you kept the White Belt checkout
+git clone --branch v1.5.0 --depth 1 https://github.com/uFawkes/uFawkesDevX.git   # skip it if you kept the White Belt checkout
 ```
 
 **Configure and start uFawkesPipe**:
