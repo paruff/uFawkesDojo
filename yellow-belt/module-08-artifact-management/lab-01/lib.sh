@@ -2,10 +2,10 @@
 # read it, and so do you, in Step 1. Runs in bash and zsh.
 # shellcheck shell=bash
 
-export IMAGE=localhost:5001/dojo/my-artifact-app
+export IMAGE=localhost:5005/dojo/my-artifact-app
 export KEYS="${KEYS:-$HOME/dojo-labs/artifact-keys}"
 REGISTRY=lab-registry
-API=http://localhost:5001/v2/dojo/my-artifact-app
+API=http://localhost:5005/v2/dojo/my-artifact-app
 MANIFESTS='Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json'
 
 # The digest that a tag points to, asked from the registry. Prints nothing if there's no such tag.

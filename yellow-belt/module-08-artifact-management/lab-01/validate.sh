@@ -30,7 +30,7 @@ runs() { docker inspect -f '{{.Config.Image}}' "my-artifact-app-$1" 2> /dev/null
 
 echo "Checking your work on Module 08 Lab 01..."
 
-if ! curl -sf http://localhost:5001/v2/ > /dev/null || [ ! -f "$KEYS/cosign.pub" ]; then
+if ! curl -sf http://localhost:5005/v2/ > /dev/null || [ ! -f "$KEYS/cosign.pub" ]; then
   no "Registry and key: the registry doesn't answer, or your key pair is missing (Step 1)"
   finish
 fi

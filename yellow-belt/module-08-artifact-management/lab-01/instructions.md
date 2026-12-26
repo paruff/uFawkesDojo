@@ -34,8 +34,8 @@ images. Yours runs on your own machine. From your uFawkesDojo checkout:
 LAB="$PWD/yellow-belt/module-08-artifact-management/lab-01"
 source "$LAB/lib.sh"
 
-docker run -d --name lab-registry -p 127.0.0.1:5001:5001 \
-  -e REGISTRY_HTTP_ADDR=0.0.0.0:5001 -e REGISTRY_STORAGE_DELETE_ENABLED=true registry:3
+docker run -d --name lab-registry -p 127.0.0.1:5005:5005 \
+  -e REGISTRY_HTTP_ADDR=0.0.0.0:5005 -e REGISTRY_STORAGE_DELETE_ENABLED=true registry:3
 ```
 
 `lib.sh` sets a few names, such as `IMAGE`, and small helpers. Have a look at it, then make an
@@ -257,7 +257,7 @@ rm -rf ~/dojo-labs/uFawkesDevX/my-artifact-app ~/dojo-labs/artifact-keys
 | --- | --- | --- |
 | `digest` or `cosign` isn't found, or `IMAGE` is empty | You opened a new terminal | From your uFawkesDojo checkout, run the first two lines of Step 1 again, and the `export` line for `COSIGN_PASSWORD`. Then go back to the app's folder |
 | `port is already allocated` for 8091 or 8092 | Module 4's app still runs | `docker rm -f my-first-app-staging my-first-app-production`, or stop what has the port |
-| `port is already allocated` for 5001 | Something else uses it | Stop it for now. The lab needs that port |
+| `port is already allocated` for 5005 | Something else uses it | Stop it for now. The lab needs that port |
 | `The container name "/lab-registry" is already in use` | You did this lab before | Do **Clean up**, then start again |
 | `REFUSED`, and you did sign | You signed another digest, or built again after signing | Sign what the tag means now: `"$IMAGE@$(digest <tag>)"` |
 | `cosign` asks for a password | `COSIGN_PASSWORD` isn't set | Run the `export` line in Step 1 |

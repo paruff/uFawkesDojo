@@ -22,6 +22,7 @@ curl -s http://localhost:8092/"
 
 status=0
 "$DOJO_DIR/scripts/run-lab-instructions.sh" "$DOJO_DIR/$lab/instructions.md" 2>&1 | tee "$transcript" || status=$?
+[ "$status" -eq 0 ] || docker logs --tail 20 lab-registry 2>&1 || true
 
 echo "== what the lab tells the learner to expect"
 fail=0
@@ -39,7 +40,7 @@ expect yes "$([ -n "$(line '^my-artifact-app|^/my-artifact-app-staging')" ] \
   "staging and production run the same digest"
 before="$(sha "$(line '^before: ')")"
 expect yes "$([ -n "$before" ] && [ "$before" != "$(sha "$(line '^now: ')")" ] && echo yes)" "the tag moved to another image"
-expect "$before" "$(sha "$(line "^localhost:5001/dojo/my-artifact-app@$before" 1)")" "production still runs the image from before the swap"
+expect "$before" "$(sha "$(line "^localhost:5005/dojo/my-artifact-app@$before" 1)")" "production still runs the image from before the swap"
 expect 3 "$(grep -c '^would delete' "$transcript")" "the clean-up says what it would delete"
 expect yes "$(grep -q '^The registry went from' "$transcript" && echo yes)" "the clean-up reports the space"
 expect yes "$(grep -q 'version 5, is running' "$transcript" && echo yes)" "the newest version reaches production"
