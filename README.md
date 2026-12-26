@@ -32,7 +32,7 @@ Each module's hands-on lab is a per-lab `instructions.md`:
   [`white-belt/module-01-what-is-idp/lab-01/instructions.md`](white-belt/module-01-what-is-idp/lab-01/instructions.md)
 - **White Belt Module 2**: uFawkesObs (Docker Compose) — send events to live DORA dashboard
   [`white-belt/module-02-dora-metrics/lab-01/instructions.md`](white-belt/module-02-dora-metrics/lab-01/instructions.md)
-- **White Belt Module 3**: uFawkesDevX (Docker Compose) — GitOps workflow with the Score service
+- **White Belt Module 3**: Docker and Git only — push to Git, and a small agent runs your app
   [`white-belt/module-03-gitops-principles/lab-01/instructions.md`](white-belt/module-03-gitops-principles/lab-01/instructions.md)
 - **White Belt Module 4**: uFawkesDevX (Docker Compose) — your first deployment
   [`white-belt/module-04-first-deployment/lab-01/instructions.md`](white-belt/module-04-first-deployment/lab-01/instructions.md)

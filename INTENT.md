@@ -59,11 +59,13 @@ been run, for real").
 - `brown-belt/module-13-observability/` to `module-16-incident-management/`
   (`lab-01` each) — on uFawkesObs `v1.0.1` (stable), run on 2026-11-10 through
   the stack's APIs; Grafana's browser-only clicks were not exercised.
-- `white-belt/module-01-what-is-idp/`, `module-03-gitops-principles/` and
+- `white-belt/module-03-gitops-principles/lab-01/` — on Docker and Git alone, with a small
+  agent the lab ships. Every command is run from start to finish on GitHub's Linux machines,
+  first on 2026-12-26, then nightly.
+- `white-belt/module-01-what-is-idp/` and
   `module-04-first-deployment/` (`lab-01` each) — on uFawkesDevX `v1.2.0`,
   run on 2026-11-21 (no database to set up). Not run: Module 1 Step 6 (needs
-  the `coder` CLI). Module 3's Backstage Scaffolder template fails on `v1.2.0`
-  (no `http:post` action) and is documented as such; Module 4 uses Cookiecutter,
+  the `coder` CLI). Module 4 uses Cookiecutter,
   the Score API and a local container instead of the Scaffolder, Woodpecker and
   Coder.
 - `yellow-belt/module-05-ci-fundamentals/` to `module-08-artifact-management/`
@@ -78,7 +80,7 @@ been run, for real").
   the stack, and for BB15 the metric its SLIs use, but not the rules, alerts,
   dashboard or postmortem a student creates. A stack-only pass is not a lab
   pass. It runs `validate.sh`, not the instructions' steps. A second job boots
-  uFawkesDevX at the tag Lab 1 pins, scripts the student half of White Belt 1, 3
+  uFawkesDevX at the tag Lab 1 pins, scripts the student half of White Belt 1
   and 4 (`scripts/run-devx-labs.sh`) and runs their `validate.sh`. Yellow Belt
   5-8 are not covered: they target uFawkesPipe and verify student artifacts, so
   they cannot pass on a clean runner without scripting the whole lab (#73).

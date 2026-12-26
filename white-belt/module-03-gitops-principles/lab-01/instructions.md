@@ -1,324 +1,269 @@
-# Lab 01: GitOps Workflow with Score Service
+# Lab 01: Let Git Run Your App
 
-**Module**: White Belt — Module 3: GitOps Principles
-**Estimated Time**: 15 minutes
-**Difficulty**: Beginner (Module 1 completion required)
-**Runs against**: [uFawkesDevX v1.2.0](https://github.com/paruff/uFawkesDevX/releases/tag/v1.2.0) (Docker Compose)
+**Module**: White Belt, Module 3: GitOps Principles
+**Estimated Time**: 35 minutes (a guess until learners have timed it)
+**Difficulty**: Beginner (Module 1 done)
+**Needs**: Docker with Compose, Git and curl. No uFawkes stack has to be running.
 
-> **Run for real on 2026-11-21** against uFawkesDevX v1.2.0 (the Module 1 stack). The Backstage Scaffolder template **fails** on v1.2.0 (Step 3.1); the Cookiecutter path in Step 3.2 is the one that works.
+You'll run an app without ever starting it yourself. You write down what should run and push
+it to Git, and a small agent makes it so. Then you'll try to go around the agent, ship a
+mistake, and take it back.
 
----
-
-## Objectives
-
-By the end of this lab you will have:
-
-1. Explored the Backstage catalog and the Score service's spec store
-2. Registered a new service via the Score API
-3. Created a service with Cookiecutter and registered it
-4. Observed the GitOps-like workflow (spec → validation → versioned store)
-5. Practiced rollback by reverting a Score workload spec
+The agent is a 40-line script made for this lab. Real teams use a tool such as Argo CD, which
+you'll meet in Green Belt. The idea is the same, and here you can read all of it.
 
 ---
 
-## Why This Lab Uses uFawkesDevX
+## Before you start: two questions from earlier modules
 
-This lab runs against **uFawkesDevX** — the Developer Experience plane — because it provides a complete GitOps workflow in Docker Compose:
+Write your answers down without looking back. Ours are at the end.
 
-- **Score Service** validates workload specs and triggers pipelines (like ArgoCD but for Score specs)
-- **Score spec store** keeps every spec with a version number (like Git history)
-- **Golden-path templates** create services that are GitOps-ready from the start
-- **No Kubernetes required** — runs on your laptop
-
-This demonstrates GitOps principles without the cluster complexity.
+1. Module 1: what is a golden path?
+2. Module 2: which DORA metric tells you how long a change takes to reach production?
 
 ---
 
-## Prerequisites
+## Step 1: Make the place where the truth lives (5 minutes)
 
-**Required**: uFawkesDevX v1.2.0 running from Module 1
+You need two copies of one Git repository:
+
+- `environment.git` is the **shared** one. On a real team it would be on GitHub.
+- `environment` is **your own** copy, where you edit.
+
+From your uFawkesDojo checkout:
 
 ```bash
-# Verify your stack is still running
-cd ~/dojo-labs/uFawkesDevX
-make status
-```
+LAB="$PWD/white-belt/module-03-gitops-principles/lab-01"
+mkdir -p ~/dojo-labs/gitops
+cd ~/dojo-labs/gitops
 
-**Expected**: All 5 services healthy (coder, backstage, score-service, plugin-manager, gateway)
+git init -q --bare -b main environment.git
+git init -q -b main environment
+git -C environment remote add origin ~/dojo-labs/gitops/environment.git
 
-**Tools required** (already installed from Module 1):
-- `curl` — HTTP client
-- `jq` — JSON processor (install: `brew install jq` or `apt install jq`)
-- `docker` — runs `yq` in a container to convert YAML specs to JSON
-- `git` — version control
-- `cookiecutter` — `pipx install cookiecutter`
-
----
-
-## Step 0 — Read the Theory First (if you haven't)
-
-This lab assumes you've read the [Module 3 theory](../README.md#theory-summary-20-minutes)
-up through "uFawkesDevX GitOps Architecture". You should be able to name the
-four GitOps principles and identify the uFawkesDevX components that implement them.
-
----
-
-## Step 1 — Explore the Backstage Catalog (3 minutes)
-
-Open Backstage in your browser: **http://localhost:7007**
-
-### 1.1 Tour the Catalog (Worked Example)
-
-1. Sign in as a guest and click **Catalog** in the left sidebar
-2. Set **Kind** to **Component**
-3. You should see `plugin-manager`, `score-service` and `ufawkes-devx`. Your `hello-devx` service from Module 1 is **not** there: the Score service doesn't write to the catalog
-4. Click on `ufawkes-devx`
-5. Observe:
-   - **Overview** tab: Description, owner, links
-
-> ✅ **Checkpoint**: You can navigate the catalog. It describes the platform's own
-> parts; the specs you submit live in the Score service (Step 2).
-
-### 1.2 Check Score Service in Catalog
-
-1. Click on `score-service`
-2. Check the **APIs** tab — you should see `score-api` (REST API for spec management)
-
-This is the **GitOps engine** — it validates specs and keeps every version.
-
-### 1.3 List the specs the Score service holds
-
-```bash
-curl -s http://localhost:8000/api/score/specs | jq '.specs[] | {name, version, status}'
-```
-
-**Expected output**: `hello-devx` at version 1 or 2 from Module 1 (it is the only one on a fresh stack).
-
----
-
-## Step 2 — Register a Service via Score API (5 minutes)
-
-Now you'll register a new service by submitting a Score workload spec directly to the Score API.
-
-### 2.1 Create a Score Spec
-
-```bash
-# Work in a temporary directory
-mkdir -p ~/dojo-labs/gitops-lab && cd ~/dojo-labs/gitops-lab
-
-# Create a Score workload spec for a new service
-# (the Score service rejects a spec without metadata.annotations)
-cat > hello-gitops.yaml <<'EOF'
-apiVersion: score.dev/v1b1
-metadata:
-  name: hello-gitops
-  annotations:
-    dojo/lab: white-belt-03
-containers:
-  hello-gitops:
-    image: ghcr.io/dojo/hello-gitops:latest
-    variables:
-      PORT: "8080"
-service:
-  ports:
-    www:
-      port: 8080
-      targetPort: 8080
+cat > environment/compose.yaml <<'EOF'
+# What should be running. The agent reads this file from Git and makes it so.
+services:
+  web:
+    image: hashicorp/http-echo:1.0.0
+    command: ["-listen=:5678", "-text=Version one"]
+    ports: ["127.0.0.1:8093:5678"]
 EOF
-
-# Verify the spec
-cat hello-gitops.yaml
+git -C environment add compose.yaml
+git -C environment commit -q -m "Run version one"
+git -C environment push -q -u origin main
+git -C environment log --oneline
 ```
 
-### 2.2 Submit to Score Service
+**Expected**: one line, with a short code and `Run version one`.
 
-The API takes JSON, so define a small helper that converts a YAML spec with
-`yq` (in a container) and posts it. Define it once in this shell:
+Read `compose.yaml` again. It says what should run: one app called `web`, which image it uses,
+which text it shows, and its port. It doesn't say how to start it.
 
-```bash
-submit() {
-  docker run --rm -i mikefarah/yq:4 -o=json . < "$1" \
-    | curl -s -X POST http://localhost:8000/api/score/specs \
-        -H "Content-Type: application/json" -d @- | jq .
-}
-
-# Submit the spec to Score Service via API Gateway
-submit hello-gitops.yaml
-```
-
-**Expected response**: HTTP 201 and JSON with `id`, `name`, your `spec`,
-`version` (`1`) and `status` (`validated`). There is no `spec_id` field.
-
-```json
-{
-  "id": 2,
-  "name": "hello-gitops",
-  "spec": { "apiVersion": "score.dev/v1b1", "metadata": { "name": "hello-gitops", "annotations": { "dojo/lab": "white-belt-03" } }, "...": "..." },
-  "version": 1,
-  "status": "validated",
-  "composeGenerated": true
-}
-```
-
-> **What just happened**: The Score Service validated your spec against
-> the `score.dev/v1b1` schema and stored it as version 1. Posting the same name
-> again bumps the version. With `PIPELINE_WEBHOOK_URL` unset it does not call uFawkesPipe.
-
-### 2.3 Verify the registration
-
-```bash
-curl -s http://localhost:8000/api/score/specs/hello-gitops | jq '{name, version, status}'
-```
-
-> ✅ **Checkpoint**: `hello-gitops` is at version 1, `validated`. This is direct
-> API submission: "Git push → ArgoCD sync" in spirit.
+✅ **Checkpoint**: nothing is running yet. <http://localhost:8093> doesn't answer.
 
 ---
 
-## Step 3 — Create a Service from a Golden Path Template (5 minutes)
+## Step 2: Start the agent, and watch (5 minutes)
 
-Now you'll create a service from the golden path template and register it.
-This is the **developer self-service** path.
+Open a **second terminal**, and keep both in view. In the second one, from your uFawkesDojo
+checkout:
 
-### 3.1 The Backstage Scaffolder (does not work on v1.2.0)
-
-The catalog has a **Deploy Score Workload** template (**Create** in the left
-sidebar). Running it fails on v1.2.0: the template's steps use the `http:post`
-action, which this Backstage doesn't register, so the task ends with
-`Template action with ID 'http:post' is not registered`. Don't spend time on it;
-use the Cookiecutter path below.
-
-### 3.2 Cookiecutter + Score API
-
-Create the service with Cookiecutter and register it:
-
-```bash
-# Scaffold using Cookiecutter (same as Module 1)
-cd ~/dojo-labs/uFawkesDevX
-cookiecutter templates/python-flask-app --no-input \
-  project_name="Hello Scaffolded" \
-  project_slug="hello-scaffolded" \
-  language="python" \
-  registry_namespace="dojo"
-
-# Register the generated score.yaml via Score API. The template's spec has no
-# annotations yet, so add one while converting (same idea as `submit` above).
-cd ~/dojo-labs/uFawkesDevX/hello-scaffolded
-docker run --rm -i mikefarah/yq:4 -o=json '.metadata.annotations."dojo/lab" = "white-belt-03"' < score.yaml \
-  | curl -s -X POST http://localhost:8000/api/score/specs \
-      -H "Content-Type: application/json" -d @- | jq '{name, version, status}'
+```sh
+bash white-belt/module-03-gitops-principles/lab-01/reconcile.sh ~/dojo-labs/gitops/environment.git
 ```
 
-### 3.3 Verify the registration
+**Expected**, after a moment to download the image:
 
-```bash
-curl -s http://localhost:8000/api/score/specs | jq '.specs[].name'
+```text
+09:30:02  Watching /home/you/dojo-labs/gitops/environment.git
+09:30:09  Git is at 3f1c2a9 (Run version one). Applied it.
 ```
 
-**Expected output**: `"hello-devx"`, `"hello-gitops"` and `"hello-scaffolded"`.
+Leave it running. Back in your first terminal:
 
-> ✅ **Checkpoint**: Your scaffolded service is registered. This is the **golden
-> path**: template → spec → registered in minutes.
+```bash
+curl -s http://localhost:8093/
+docker ps --filter name=dojo-gitops
+```
+
+**Expected**: `Version one`, and one container. You didn't start it. The agent did, because
+Git says it should run.
+
+Now open `reconcile.sh` and find its three steps: **pull**, **compare and apply**, **again**.
+It does that every five seconds.
 
 ---
 
-## Step 4 — Practice Rollback (2 minutes)
+## Step 3: Release by pushing (5 minutes)
 
-GitOps rollback = `git revert` on spec + re-submit. Let's practice.
+This step is a worked example. In `~/dojo-labs/gitops/environment/compose.yaml`, change
+`Version one` to `Version two`, and save.
 
-### 4.1 Simulate a "Bad" Deployment
+**Predict before each block**: what will the app show?
 
-```bash
-# Update the hello-gitops spec with a "bad" image tag
-cd ~/dojo-labs/gitops-lab
-cat > hello-gitops-bad.yaml <<'EOF'
-apiVersion: score.dev/v1b1
-metadata:
-  name: hello-gitops
-  annotations:
-    dojo/lab: white-belt-03
-containers:
-  hello-gitops:
-    image: ghcr.io/dojo/hello-gitops:v2.0-broken  # Broken version!
-    variables:
-      PORT: "8080"
-service:
-  ports:
-    www:
-      port: 8080
-      targetPort: 8080
-EOF
-
-# Submit the bad spec (needs the submit helper from Step 2.2)
-submit hello-gitops-bad.yaml | jq '{name, version}'
-
-# Expected: version 2. In real GitOps this would trigger a pipeline and deploy the broken version
-```
-
-### 4.2 Perform Rollback
+You saved the file, and nothing else:
 
 ```bash
-# Rollback: Revert to the previous (good) spec
-# In real GitOps: git revert HEAD
-# Here: just re-submit the original good spec
-submit hello-gitops.yaml | jq '{name, version}'
-
-# Expected: version 3, with the good image again. Check it:
-curl -s http://localhost:8000/api/score/specs/hello-gitops | jq '.spec.containers["hello-gitops"].image'
-# Expected: "ghcr.io/dojo/hello-gitops:latest"
-
-# In real GitOps: the pipeline deploys the good version again
+sleep 10
+curl -s http://localhost:8093/
 ```
 
-> ✅ **Checkpoint**: You've practiced the GitOps rollback pattern —
-> revert spec in Git → re-submit → pipeline deploys previous version.
-> **MTTR: seconds, not minutes.**
+You commit it:
+
+```bash
+git -C environment commit -q -am "Run version two"
+sleep 10
+curl -s http://localhost:8093/
+```
+
+You push it:
+
+```bash
+git -C environment push -q
+sleep 10
+curl -s http://localhost:8093/
+```
+
+**Expected**: `Version one`, `Version one`, then `Version two`. The agent reads the shared
+repository and nothing else, so only a push changes what runs.
+
+✅ **Checkpoint**: the agent's terminal shows `Run version two`, and you never told the agent
+or Docker to do anything.
 
 ---
 
-## Step 5 — Run the Validation Script
+## Step 4: Go around the agent (5 minutes)
+
+**Predict**: you remove the running app by hand. What happens next?
 
 ```bash
-# From your uFawkesDojo checkout
-cd /path/to/uFawkesDojo
-bash white-belt/module-03-gitops-principles/lab-01/validate.sh
+docker rm -f dojo-gitops-web-1
+curl -s http://localhost:8093/ || echo "nothing answers"
+sleep 15
+curl -s http://localhost:8093/
 ```
 
-**Expected output** (all checks pass):
+**Expected**: `Version two` again. What runs had drifted away from what Git says, and the agent
+put it back. Its terminal says so. (If the agent was quick, you may not see `nothing answers`.)
 
+What if nobody is watching? Stop the agent: press `Ctrl+C` in its terminal. Then change the app
+by hand, as someone might at 2 in the morning. This starts it with a text that isn't in Git:
+
+```bash
+sed 's/Version two/Changed by hand/' environment/compose.yaml \
+  | docker compose -p dojo-gitops -f - up -d
+sleep 1
+curl -s http://localhost:8093/
 ```
-[INFO] Starting White Belt Module 03 Lab 01 validation...
 
-[✓] Prerequisites: docker, docker compose, git, curl, jq, cookiecutter installed
-[✓] uFawkesDevX Stack: all 5 services healthy (coder, backstage, score-service, plugin-manager, gateway)
-[✓] Backstage Catalog: systems: developer-control-plane ufawkes-obs ufawkes-pipe ufawkes-sec
-[✓] Gateway: reachable at http://localhost:8000
-[✓] Direct API Registration: hello-gitops is registered (version 3)
-[✓] Rollback Pattern: hello-gitops is back on :latest at version 3
-[✓] Scaffolded Service: hello-scaffolded has score.yaml and .fawkespipe.yml
-[✓] Cookiecutter Registration: hello-scaffolded is registered (version 1)
+**Expected**: `Changed by hand`, and it stays like that. Git still says `Version two`, so anyone
+who reads Git is wrong about what runs, and doesn't know it.
 
-==========================================
-Total Tests : 8
-Passed      : 8
-Failed      : 0
+**Predict**, then start the agent again with the command from Step 2, and look:
 
-[✓] All tests passed! ✅
-
-🎉 Congratulations! You've completed White Belt Module 3 Lab 01.
-   You've experienced GitOps: spec → validate → trigger → catalog → rollback.
-   Move on to Module 04: Your First Deployment.
+```bash
+sleep 10
+curl -s http://localhost:8093/
 ```
+
+**Expected**: `Version two`. Leave the agent running from here on.
+
+✅ **Checkpoint**: write one sentence. A colleague fixes a problem by hand on a system like
+this one. What happens to their fix, and what should they have done?
 
 ---
 
-## Clean Up
+## Step 5: Ship a mistake, and take it back (5 minutes)
 
-When you are done with the lab, remove the test specs from the Score service
-(optional — they don't consume significant resources):
+In `environment/compose.yaml`, change `Version two` to `Verzion three`, typo included.
+
+**Predict**: will the agent stop you?
 
 ```bash
-for n in hello-gitops hello-scaffolded; do curl -s -X DELETE http://localhost:8000/api/score/specs/$n; done
+git -C environment commit -q -am "Run version three"
+git -C environment push -q
+sleep 15
+curl -s http://localhost:8093/
+```
+
+It didn't. The agent makes things match Git. It can't know whether what's in Git is right.
+
+Take it back the same way you shipped it, through Git:
+
+```bash
+git -C environment revert --no-edit HEAD
+git -C environment push -q
+sleep 15
+curl -s http://localhost:8093/
+git -C environment log --format='%h  %an  %ad  %s' --date=short
+```
+
+**Expected**: `Version two`, and four commits. `git revert` didn't erase the mistake. It added
+a commit that undoes it, so the history still shows what ran, when, and who changed it.
+
+---
+
+## Step 6: On your own (5 minutes)
+
+No commands from us this time. Use only Git:
+
+- Run a second app beside the first, called `status`, on port 8094, with a text of your own.
+- Leave `web` as it is.
+
+If you're stuck, look at how `web` is described in `compose.yaml`. The part inside the
+container, `5678`, can stay the same. The agent's terminal tells you if it can't apply your
+file.
+
+✅ **Checkpoint**: <http://localhost:8094> shows your text.
+
+---
+
+## Step 7: Check your work
+
+Leave the agent running. From your uFawkesDojo checkout:
+
+```bash
+bash "$LAB/validate.sh"
+```
+
+**Expected**: `Passed : 5`, `Failed : 0`. One of the checks removes your app, and waits for the
+agent to put it back. Each line that fails says what to do next.
+
+---
+
+## Think about it
+
+Write a few sentences. No script checks them.
+
+1. Someone removes a container by hand, and the agent puts it back. When would that be a
+   nuisance rather than a help?
+2. The agent shipped your typo without a word. What would you put in place, and where, so
+   that a mistake is caught before the agent sees it?
+3. The agent asks Git for news. The other way round, Git's server would log in to your laptop
+   and start the app. Who needs which password in each case?
+
+**Compare with ours, after you've written yours:**
+
+1. During an incident, when you need to stop something fast. You'd have to do that through Git
+   too, or stop the agent first, and know how.
+2. Before the change reaches `main`: a review, and checks that run on every change. That is
+   what Module 5 is about.
+3. When the agent asks, it needs to read the repository, and nobody outside needs a way in.
+   The other way round, the server needs the right to change your machine.
+
+**Answers to the first two questions**: 1. A supported, ready-made way to do a common job, such
+as starting a new service. 2. Change lead time.
+
+---
+
+## Clean up
+
+Stop the agent first: press `Ctrl+C` in its terminal. If you don't, you know what it will do.
+
+```bash
+docker compose -p dojo-gitops down
+rm -rf ~/dojo-labs/gitops
 ```
 
 ---
@@ -326,44 +271,16 @@ for n in hello-gitops hello-scaffolded; do curl -s -X DELETE http://localhost:80
 ## Troubleshooting
 
 | Problem | Cause | Fix |
-|---------|-------|-----|
-| `curl: (7) Failed to connect` on port 8000 | Score service not healthy | Run `make status` in uFawkesDevX, check `developerd-score` |
-| `400` `Invalid Score specification` | Spec doesn't match the schema, or the body isn't JSON | Check `details` in the response; post through `submit` |
-| `400` `Plugin example-validator validation failed` | No `metadata.annotations` | Add an annotation, as in Step 2.1 |
-| Scaffolder task fails on `http:post` | The template needs an action v1.2.0 doesn't register | Use Cookiecutter (Step 3.2) |
-| `jq: command not found` | jq not installed | `brew install jq` (macOS) or `apt install jq` (Linux) |
-| Cookiecutter template fails | Template not found | Ensure you're in uFawkesDevX root directory |
-| `submit: command not found` | New shell | Define `submit` again (Step 2.2) |
+| --- | --- | --- |
+| `Author identity unknown` | Git doesn't know your name | `git config --global user.name "Your Name"`, and the same for `user.email`. Then run the commit again |
+| `git init` says `unknown switch 'b'` | Your Git is older than 2.28 | Update Git |
+| The agent says `Couldn't apply` and names a port | Something else uses 8093 or 8094 | Change the first port number in `compose.yaml`, commit and push. Use your port wherever the lab says 8093 |
+| The agent says `Couldn't apply` and mentions `yaml` | The file has a mistake, often spaces | Compare your new lines with the ones for `web`. What ran before keeps running |
+| The app didn't change after a push | The agent stopped, or you pushed nothing | Look at the agent's terminal, then run `git -C environment status` |
+| `LAB` is empty, or `environment` isn't found | You opened a new terminal | From your uFawkesDojo checkout, run the `LAB=` line from Step 1, then `cd ~/dojo-labs/gitops` |
+| `already exists` in Step 1 | You did this lab before | Do **Clean up**, then start again |
 
 ---
 
-## Retrieval Check (Answer Without Looking Back)
-
-Write your answers down — the act of writing (not just thinking) strengthens retention.
-
-1. What are the four GitOps principles?
-2. In uFawkesDevX, which component validates the Score spec?
-3. What does the Score service do on a second POST of the same spec name?
-4. How do you rollback a service in uFawkesDevX GitOps?
-5. Where does the Score service keep each version of a spec?
-
-(Suggested answers: 1 = Declarative, Versioned, Pulled, Reconciled; 2 = Score Service; 3 = it stores a new version (version 2) of the spec; 4 = git revert score.yaml + re-submit to Score API; 5 = in its own SQLite store, read back through `/api/score/specs/<name>`)
-
----
-
-## Reference: What You Used
-
-| Component | Role in GitOps |
-|-----------|----------------|
-| **Score Service** | Validates spec, stores each version, notifies a pipeline webhook if one is set |
-| **Backstage Catalog** | Describes the platform's own components and APIs |
-| **Cookiecutter template** | Self-service: template → registered service |
-| **Score Spec (`score.yaml`)** | Declarative desired state |
-| **uFawkesPipe** | Build/test/deploy pipeline (triggered by Score) |
-
-Study the `hello-gitops.yaml` and `score.yaml` from scaffolded service to
-understand the GitOps pattern. In Module 4 you'll do the full lifecycle.
-
----
-
-➡️ **Next**: Return to [Module 3 README](../README.md), then continue to **Module 04: Your First Deployment**.
+➡️ **Next**: back to the [Module 3 README](../README.md). In Module 4 you deploy your own app,
+break it, and bring it back.
