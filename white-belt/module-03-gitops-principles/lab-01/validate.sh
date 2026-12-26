@@ -43,7 +43,7 @@ check_history() {
 
 check_two_services() {
   local count
-  count=$(from_git --services | wc -l | tr -d ' ')
+  count=$( (from_git --services || true) | wc -l | tr -d ' ')
   if [ "$count" -ge 2 ] && curl -sf --max-time 5 http://localhost:8094/ > /dev/null; then
     record_test "Second app" "PASS" "Git asks for $count apps, and the new one answers on port 8094"
   else
