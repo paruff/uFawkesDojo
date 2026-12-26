@@ -23,12 +23,12 @@ for _ in \$(seq 60); do curl -sf http://localhost:8093/ > /dev/null && break; sl
 export AFTER_BLOCK_2="sed -i 's/Version one/Version two/' '$file'"
 export AFTER_BLOCK_7="sed -i 's/Version two/Verzion three/' '$file'"
 # Step 6, one right answer
-export AFTER_BLOCK_9="cat >> '$file' <<'EOF'
+export AFTER_BLOCK_9="cat >> '$file' <<'EOY'
   status:
     image: hashicorp/http-echo:1.0.0
     command: [\"-listen=:5678\", \"-text=All good\"]
     ports: [\"127.0.0.1:8094:5678\"]
-EOF
+EOY
 git -C environment commit -q -am 'Run a status app too'
 git -C environment push -q
 sleep 15

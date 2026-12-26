@@ -41,15 +41,24 @@ git init -q --bare -b main environment.git
 git init -q -b main environment
 git -C environment remote add origin ~/dojo-labs/gitops/environment.git
 
-cp "$LAB/starter/compose.yaml" environment/
+cat > environment/compose.yaml <<'EOF'
+# What should be running. The agent reads this file from Git and makes it so.
+services:
+  web:
+    image: hashicorp/http-echo:1.0.0
+    command: ["-listen=:5678", "-text=Version one"]
+    ports: ["127.0.0.1:8093:5678"]
+EOF
 git -C environment add compose.yaml
 git -C environment commit -q -m "Run version one"
 git -C environment push -q -u origin main
-cat environment/compose.yaml
+git -C environment log --oneline
 ```
 
-**Expected**: a short file that says what should run: one app called `web`, which image it
-uses, which text it shows, and its port. It doesn't say how to start it.
+**Expected**: one line, with a short code and `Run version one`.
+
+Read `compose.yaml` again. It says what should run: one app called `web`, which image it uses,
+which text it shows, and its port. It doesn't say how to start it.
 
 ✅ **Checkpoint**: nothing is running yet. <http://localhost:8093> doesn't answer.
 
